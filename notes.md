@@ -57,6 +57,11 @@ Running log of what was built, what changed, and **why**. Newest entries at the 
 | 5 Dec | **Safety net: `MAX_DISTANCE = 0.70`** in `config.py`. `rag.ask()` replies "not sure" without calling the model when the best chunk's cosine distance is above it | Best-chunk distances: in scope 0.367–0.672, out of scope 0.596–0.897. 0.70 stops 4/5 out-of-scope questions in code and blocks 0/18 in scope. Works even if the model misbehaves; same idea as the YOLO confidence threshold. Provisional until the held-out questions are checked | 0.75 (wider margin, catches only 2/5); no threshold (relies on the model alone) |
 | 5 Dec | `rag.ask(question)` = retrieve -> safety net -> generate, used by both the app and `answer_test.py` | The test measures exactly what the app does | Separate pipeline code in the test |
 | 5 Dec | Tried splitting pages into sections at their headings (`SPLIT_SECTIONS` in `config.py`), then turned it **off** | It fixed the pizza box but made both tests worse: retrieval 15 -> 13/16, answers 15/2/1 -> 12/5/1 (correct / no bin / wrong), and coffee grounds became a new wrong answer. Same number of wrong answers, 3 fewer correct ones. Kept as a setting (default off) so the experiment can be repeated | Keeping it for the pizza box; tuning it further on the same 18 questions (overfitting) |
+| 6 Dec | `data/item_map.csv` has columns `yolo_label,item,choices`; each choice is a full name ("plastic cup", "metal can with a deposit") and the search question is "How do I sort a/an <choice>?" (template changed to "Where do I put" later the same day, see below) | The first version (material + item) built broken questions such as "metal can with a deposit bottle"; full names always read correctly and are also the button texts in the app | A `materials` column combined with the item (broke for cans) |
+| 6 Dec | Choices asked only where the camera can't tell: bottle (material + deposit, incl. metal cans because YOLO sees cans as bottles), cup, bowl, spoon. Food items, drinking glass and book have no choices | The deposit decides between a shop's return machine and a bin; food and glass are clear from the label. Book left without choices so the guides decide (they may not cover it) | Asking for every item (slower for the user) |
+| 6 Dec | Bridge question template "Where do I put a/an <choice>?" instead of "How do I sort a/an <choice>?" | Both templates run on all bridge items: 4 wrong answers vs 6 ("How do I sort a drinking glass?" -> Glass packages, wrong). The brick 7 prompt was tuned mostly on "Where do I put" questions | Keeping "How do I sort" |
+| 6 Dec | Choice names in the guides' words: "glass cup" -> "drinking glass", "paper cup" -> "cardboard disposable cup" | "glass cup" was answered Glass packages (wrong) with both templates; the guides say drinking glasses are glassware (not glass packages) and cardboard disposable tableware goes to carton packages | Leaving the names and changing the prompt |
+| 6 Dec | Removed choices the guides don't cover: plastic cup, plastic bowl, plastic spoon | The model made up "the guide lists plastic spoons/bowls under plastic packages"; a missing choice sends the user to the Ask tab instead, a made-up answer sends waste to the wrong bin | Keeping them (wrong answers) |
 
 **Open decisions**
 _(none right now)_
@@ -182,6 +187,42 @@ _(none right now)_
 - **Next:** (4) 5 new held-out questions from the student, run once on the current setup; then brick 8.
   Fallback if wrong answers appear: compare qwen2.5:3b on the same measure.
 
+### Brick 8 — bridge detection -> RAG (6 Dec) (done)
+- `data/item_map.csv`: one row per class in `WASTE_CLASSES`: YOLO label -> item name in the guides' words
+  ("wine glass" -> "drinking glass", "banana" -> "banana peel") + choices for labels whose material or deposit the camera
+  can't see. Student added "metal can without a deposit" to the bottle row.
+- `src/bridge.py`: `load_item_map()` (CSV -> dict, empty cells read as "" not NaN) and `make_query(name)`
+  (first "How do I sort a plastic cup?", now "Where do I put a drinking glass?"; "an" before vowels).
+  `python src/bridge.py` prints every possible question (23 at first, 20 after the changes).
+- `bridge.py` main: `python src/bridge.py <photo>` runs photo -> `detect()` -> numbered choices (`ask_choice()`, terminal
+  version of the app's buttons) -> `make_query()` -> `rag.ask()` -> answer + sources. Without a photo it prints every question.
+- Terminal runs on test photos: bottle, glass (detected as cup), carrot, spoon, can (detected as bottle -> "metal can with
+  a deposit" -> reverse vending machine) and an empty photo ("No waste item recognised. Type your question instead").
+  The deposit-can question the app sends now gets the right answer (open since brick 6).
+- Found: the bridge's wording decides between right and wrong answers. Compared two templates on all items, then made three
+  changes (student's decision): "Where do I put" template, choice names in the guides' words, choices without guide
+  coverage removed (see Decisions and Experiments).
+- Final run, once, after the changes: **20 questions, 13 correct / 3 no bin / 4 not sure / 0 wrong**.
+  File: `results/bridge_2026-12-06_where.csv` (verdicts by hand).
+- Done when "photo -> label -> (question) -> answer works in terminal": met.
+
+**Key ideas of brick 8 (to explain at the demo):**
+- *Why the bridge exists:* YOLO only gives a class name ("cup", "bottle"); the RAG part needs a question. The bridge turns
+  one into the other, and asks the user only what the camera can't see (material, deposit).
+- *Why choices are full names:* each choice is exactly the text that is searched and shown as a button, so what the user
+  picks is what the app asks. Joining "material + item" broke for cans ("a metal can with a deposit bottle").
+- *Why the wording changes the answer (two reasons):* (1) the search compares the meaning of the question with the chunks,
+  so "glass cup" lands near "glass packages" chunks while "drinking glass" lands near the "Glass and ceramics" chunk that
+  lists it; (2) the small language model was tuned (prompt v1-v4) mostly on "Where do I put…" questions, and behaves less
+  reliably on other wording. A fixed template removes this risk for the Scan tab; typed questions still have it.
+- *Why remove choices instead of keeping them:* for plastic cup/bowl/spoon the guides have no rule, and the model invented
+  one ("the guide lists plastic spoons under plastic packages"). Same rule as brick 2 and 7: a missing answer is better
+  than a wrong one. The user can still type the question.
+- *Why `detect` and `rag` are imported inside `if __name__ == "__main__"`:* importing them loads YOLO, the embedding model
+  and the Chroma index (several seconds). Printing the question list doesn't need them, so it stays fast.
+- *Why `keep_default_na=False`:* pandas reads an empty cell as NaN (a float), and `.split("|")` on a float crashes; this is
+  the same crash as the empty cell in `questions.csv` (brick 6).
+
 ---
 
 ## Problems and fixes
@@ -205,6 +246,9 @@ _(none right now)_
 | 5 Dec | First section-heading version: generic chunks matched every question | Every Metsäsairila bin page has the headings "How to recycle?" and "What's the outcome?"; as own sections they became short chunks that look like any "How do I recycle…" question | Kept those two headings as normal text (`GENERIC_HEADINGS`) |
 | 5 Dec | A continuation chunk of "Glass packages" could be read as a Yes list | The "No:" label was in the previous chunk, so drinking glasses looked like glass packages | Bold Yes/No labels also start a section ("Glass packages – No") |
 | 5 Dec | The v4 + safety-net results files were overwritten by the section-heading runs | File names did not include the new setting | Section-run files renamed to `_sections`; names now include it automatically. v4 + safety net rerun after turning sections off: 23/23 answers identical to v4, verdicts copied from v4 |
+| 6 Dec | First `item_map.csv` built broken questions ("a metal can with a deposit bottle", "a apple core") | The query joined material + item, but a can is not a bottle; no a/an rule | Choices are full names; `make_query()` picks "an" before a vowel |
+| 6 Dec | Test loop failed with `data/test/bottle_02 1.jpeg does not exist` | zsh does not split `"bottle_02 1"` into two words like bash does | Wrote the runs as `bottle_02:1` and split on the colon |
+| 6 Dec | "Where do I put a glass cup?" and "How do I sort a drinking glass?" answered Glass packages (wrong) | Wording outside the guides' words / outside the wording the prompt was tuned on; the model then read a "No" list as a bin | Template "Where do I put" + choice "drinking glass" |
 
 ---
 
@@ -385,4 +429,40 @@ list label rather than a bin, which the small model copies as its answer. Distan
 the decision (in scope max 0.672, out of scope from 0.596), so 0.70 still holds.
 
 Decision: off. It swaps one wrong answer for another and loses 3 correct answers.
+
+### Bridge question template (brick 8)
+Run: 6 Dec, prompt v4, `MAX_DISTANCE` 0.70, chunk 500 + title. Every question the first `item_map.csv` could build (23),
+with two templates. Graded by hand against the guides.
+
+| Template | Wrong | Examples of wrong answers |
+|---|---|---|
+| "How do I sort a/an …?" | 6 | drinking glass and glass cup -> Glass packages; paper cup -> Paper; plastic bottle without deposit -> Mixed waste; book -> biowaste; plastic spoon -> Plastic packages |
+| "Where do I put a/an …?" | 4 | glass cup -> Glass packages; paper cup -> Paper; plastic bowl and plastic spoon -> Plastic packages (made up) |
+
+All answers: `results/bridge_2026-12-06_templates.csv`. Grading was checked against the guide text (chunks), agreed with the student:
+
+| Item | What the guides say (source) |
+|---|---|
+| drinking glass, glass cup, glass bowl | Glassware: "Glass and ceramics, to an ecopoint" (Metsäsairila); NOT glass packages ("NO: glassware", InfoFinland; "Glass dishes (e.g. drinking glasses…)" in the Glass packages No list, Metsäsairila) |
+| paper cup | "Disposable tableware made of cardboard" is listed under Carton packages (Metsäsairila sorting instructions), not paper |
+| plastic bottle without a deposit | Plastic packages (Metsäsairila); "primarily to a plastic collection point" (Palpa) |
+| book | "Books" under mixed waste (Metsäsairila household guide); "Books without covers" under paper; "NO: books" for paper (InfoFinland) |
+| ceramic cup / bowl | "Porcelain, ceramics" under Glass and ceramics (ecopoint) and under mixed waste (Metsäsairila) |
+| metal bowl, metal spoon | "Small metal items, such as pots, frying pans, cutlery" under Metal |
+| plastic cup, bowl, spoon | No rule in the guides (mixed waste lists "plastic products such as toys, toothbrushes, freezer containers", not these) |
+| carrot, apple core, banana/orange peel | "Fruit and vegetable peels", "Food scraps" under Biowaste |
+| wooden spoon | "Small wooden items" under mixed waste |
+
+After the three changes (template, guide names, removed choices), one final run on the 20 remaining questions:
+
+| Correct | No bin | Not sure | Wrong |
+|---|---|---|---|
+| 13 | 3 | 4 | **0** |
+
+- No bin: metal can without a deposit (line 1 "Metsäsairila"), cardboard disposable cup (line 1 "Cartons, e.g. milk and
+  juice cartons"), ceramic bowl ("Porcelain or ceramics", copied from a list).
+- Not sure: apple core, book, carrot, wooden spoon. The guides do cover them in general words ("fruit and vegetable peels",
+  "food scraps", "books", "small wooden items"), so these are safe but unhelpful misses.
+- Several correct answers are messy (heading lines or "Metsäsairila:" copied into the answer): to be cleaned in the app (brick 9).
+- Caveat: the changes were chosen on these same questions; brick 10 tests real items end to end.
 

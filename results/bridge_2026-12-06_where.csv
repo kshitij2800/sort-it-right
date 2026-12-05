@@ -1,0 +1,50 @@
+yolo_label,question,answer,best_distance,used_llm,prompt,verdict
+bottle,Where do I put a plastic bottle with a deposit?,"Return to a reverse vending machine in shops! 
+The guide lists plastic bottles with a deposit under ""How to identify a beverage container with a deposit?"" and also states that deposit glass bottles should be returned to reverse vending machines.",0.435,True,v4,correct
+bottle,Where do I put a glass bottle with a deposit?,"Reverse vending machines in shops
+The guide states that deposit glass bottles must be returned to reverse vending machines in shops.",0.435,True,v4,correct
+bottle,Where do I put a metal can with a deposit?,Return deposit metal cans using a reverse vending machine at a shop.,0.429,True,v4,correct
+bottle,Where do I put a metal can without a deposit?,"Metsäsairila
+Empty, clean and dry metal cans without a deposit go to this bin.",0.406,True,v4,no bin
+bottle,Where do I put a plastic bottle without a deposit?,"Plastic collection point
+Plastic bottles without a deposit can be recycled by returning them primarily to a plastic collection point or, in the absence thereof, as energy fraction or household waste.",0.426,True,v4,correct
+bottle,Where do I put a glass bottle without a deposit?,"Glass packages
+No
+Some glass bottles do not have a deposit marking and they can be checked from the price tag on the shelf or the receipt or by using the Check deposit tool.",0.455,True,v4,correct
+cup,Where do I put a cardboard disposable cup?,"Cartons, e.g. milk and juice cartons
+These are usually made of paper and cardboard, and are sorted with other cartons.",0.47,True,v4,no bin
+cup,Where do I put a drinking glass?,"Glass and ceramics
+to an ecopoint",0.527,True,v4,correct
+cup,Where do I put a ceramic cup?,"Metsäsairila: Glass and ceramics
+Glass and ceramics
+to an ecopoint
+ 
+Ceramic cups are not listed under ""Glass and ceramics"", but rather under ""Glass and ceramics"" is for glassware, not ceramics.",0.528,True,v4,correct
+wine glass,Where do I put a drinking glass?,"Glass and ceramics
+to an ecopoint",0.527,True,v4,correct
+bowl,Where do I put a glass bowl?,"Metsäsairila: Glass and ceramics
+Glass and ceramics
+to an ecopoint
+Glassware, such as drinking glass, ovenware
+Porcelain, ceramics and crystals
+Window and mirror glass
+What’s the outcome?
+Soil construction material
+
+Since the guide lists glass bowls under ""Glassware, such as drinking glass, ovenware"", I would put it in the ecopoint bin.",0.564,True,v4,correct
+bowl,Where do I put a ceramic bowl?,"Metsäsairila: Sorting instructions
+Porcelain or ceramics
+Ceramic bowls go to porcelain or ceramics.",0.556,True,v4,no bin
+bowl,Where do I put a metal bowl?,"Metsäsairila: Metal
+Small metal items, such as pots, frying pans, cutlery, scissors and hand tools
+Metal bowls are not listed under ""small metal items"", but the guide does not specify a separate bin for metal bowls.",0.424,True,v4,correct
+banana,Where do I put a banana peel?,"Biowaste
+Banana peels contain organic matter that can be composted.",0.644,True,v4,correct
+apple,Where do I put an apple core?,I'm not sure – check the guide.,0.733,False,v4,not sure
+orange,Where do I put an orange peel?,"Biowaste
+Orange peels go into biowaste.",0.683,True,v4,correct
+book,Where do I put a book?,I'm not sure – check the guide.,0.805,False,v4,not sure
+carrot,Where do I put a carrot?,I'm not sure – check the guide.,0.72,False,v4,not sure
+spoon,Where do I put a metal spoon?,"Metal
+The guide lists metal spoons under ""small metal household items"".",0.44,True,v4,correct
+spoon,Where do I put a wooden spoon?,I'm not sure – check the guide.,0.654,True,v4,not sure

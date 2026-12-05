@@ -211,6 +211,26 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
   and imports hung forever.
 - **Handled by:** the project was moved to `~/Developer`. Anyone running it on a Mac should avoid iCloud-synced folders.
 
+## 4d. Bridge from detection to question
+
+### 4d.1 The answer depends on the exact wording of the question
+- **What:** "How do I sort a drinking glass?" was answered "Glass packages" (wrong), "Where do I put a drinking glass?"
+  "Glass and ceramics" (correct). With "How do I sort" the bridge's questions got 6 wrong answers, with "Where do I put" 4.
+- **Impact:** Typed questions in the Ask tab can be worded in any way, so their answers are less reliable than the
+  bridge's fixed questions. The prompt was tuned mostly on "Where do I put" questions.
+- **How it is handled:** the bridge uses the template with fewer wrong answers and the guides' own item names.
+
+### 4d.2 Only a few materials can be chosen
+- **What:** Plastic cup, plastic bowl and plastic spoon were removed from the choices, because the guides don't cover them and
+  the model made up answers. Cup, bowl and spoon now only offer materials the guides cover.
+- **Impact:** A user with a plastic cup has to type the question; the answer may then be "not sure".
+
+### 4d.3 Some common items get "not sure"
+- **What:** Apple core, carrot, book and wooden spoon are answered "not sure", although the guides cover them in general words
+  ("food scraps", "fruit and vegetable peels", "books", "small wooden items").
+- **Impact:** Safe (no wrong bin) but unhelpful. A possible fix is naming them as the guides do (e.g. "carrot" ->
+  "vegetable peels"), which was not done to avoid tuning further on the same questions.
+
 ---
 
 ## Still to be tested

@@ -1,0 +1,11 @@
+yolo_label,item,choices
+bottle,bottle,plastic bottle with a deposit|glass bottle with a deposit|metal can with a deposit|metal can without a deposit|plastic bottle without a deposit|glass bottle without a deposit
+cup,cup,cardboard disposable cup|drinking glass|ceramic cup
+wine glass,drinking glass,
+bowl,bowl,glass bowl|ceramic bowl|metal bowl
+banana,banana peel,
+apple,apple core,
+orange,orange peel,
+book,book,
+carrot,carrot,
+spoon,spoon,metal spoon|wooden spoon
