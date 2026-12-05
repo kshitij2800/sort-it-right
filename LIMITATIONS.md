@@ -4,7 +4,7 @@ Known limitations of Sort It Right, found while building and testing it. Each en
 the evidence, what it means for a user, and what is done about it (now or as future work).
 Details of every experiment are in [notes.md](notes.md); raw results are in [results/](results/).
 
-Last updated: 5 Dec 2026 (after bricks 1–5: detection, sources, chunking, embeddings). Retrieval and answer generation
+Last updated: 5 Dec 2026 (after bricks 1–6: detection, sources, chunking, embeddings, retrieval). Retrieval and answer generation
 have not been tested yet; their limitations will be added after bricks 6, 7 and 10.
 
 ---
@@ -126,9 +126,33 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
 ### 4.4 Part of some chunks is invisible to the search
 - **What:** The embedding model (`paraphrase-multilingual-MiniLM-L12-v2`) reads at most 128 tokens. 16 of the 61 chunks
   are longer (129–145 tokens), so their last few words are not part of the embedding.
-- **Impact:** Small: the 100-character overlap repeats a chunk's end at the start of the next chunk, so only the last
-  chunk of a page can lose text from the search. The full text is still stored and shown.
+- **Impact:** The 100-character overlap usually repeats a chunk's end at the start of the next chunk, but not always.
+  It happened in the retrieval test: "HAZARDOUS WASTE: Paint…" sits at the end of the longest PDF chunk (145 tokens),
+  so the question "Where do I take leftover paint?" found no relevant chunk. The full text is still stored and shown.
 - **Possible fix:** smaller chunks (tested in the chunk-size experiment) or a model with a longer input limit.
+
+## 4b. Retrieval (finding the right chunks)
+
+### 4b.1 Retrieval score is tuned on its own test questions
+- **What:** With 500-character chunks and the page title added to each chunk's embedding, a chunk containing the answer
+  was in the top 4 for **15/16 test questions (94%)** (75% before the title was added). This setting was the best of 6
+  tried **on the same 16 questions**, so the score is optimistic.
+- **Evidence:** `results/retrieval_2026-12-05_chunk*.csv`, notes.md (Experiments).
+- **Handled by:** a held-out check with new questions that were not used to choose the setting.
+
+### 4b.2 Common words outweigh the specific item
+- **What:** Without page titles, "drinking glass" and "plastic shampoo bottle" retrieved Palpa's deposit bottle chunks:
+  the words "glass" and "bottle" dominated. Titles fixed these two, but "energy drink can with a deposit" still pulls
+  towards electrical-equipment chunks ("energy-saving" lamps), so the deposit rule for cans is not found for that wording.
+- **Impact:** Items whose name contains a common packaging word can get the rules for a different bin.
+
+### 4b.3 Rules split across two chunks
+- **What:** InfoFinland's "YES: glass containers (bottles and jars)" is split across two chunks, so neither has the
+  whole rule (jam jar question missed).
+
+### 4b.4 Small test set written after reading the chunks
+- **What:** 15 questions, each worth about 7%. They were written after reading the chunks, which may make their wording
+  closer to the guides than real users' questions.
 
 ---
 
@@ -154,6 +178,5 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
 ## Still to be tested
 
 To be added after the remaining bricks:
-- Retrieval: how often the right chunk is in the top 4 (brick 6).
 - Answers: correct bin, citations, "I'm not sure" for out-of-scope questions (brick 7).
 - End to end with real items on the camera (brick 10).

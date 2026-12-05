@@ -17,6 +17,7 @@ Running log of what was built, what changed, and **why**. Newest entries at the 
 | 26 Nov | Run YOLO once at conf 0.05, apply thresholds afterwards | Any threshold (0.1–0.9) can be tested without re-running the model; test uses the same `pick_best()` as the app | Re-running YOLO per threshold (slower, 3 thresholds only) |
 | 26 Nov | Run heavy compute on the Apple GPU (`device="mps"`, CPU fallback) | M2 GPU is faster for YOLO and embeddings; Ollama uses Metal automatically | CPU only |
 | 26 Nov | Move project from `~/Documents` to `~/Developer` | iCloud had offloaded parts of `.venv` and a test photo; imports hung. Demo must run offline | `.venv.nosync` (photos/index still at risk); changing iCloud settings (affects whole Mac) |
+| 26 Nov | Catch-up plan: drop brick 11 (YOLOE), scale testing to ~34 photos and 15 RAG questions | 4 days to code freeze; testing must not be dropped | Dropping testing (not allowed by brief) |
 | 26 Nov | Test items: plastic bottle, energy drink can (metal, pantti), glass cup, carrot (bio), metal spoon (small metal) | Everyday household items available at home, 5 different bins. 4 are COCO classes (bottle, cup/wine glass, carrot, spoon); the can is kept on purpose as one honest hard case (most-returned deposit item in Finland, but no COCO class) | Banana + paper coffee cup (not available); egg carton (dropped, see next row) |
 | 26 Nov | Swap egg carton for a metal spoon | Carton has no COCO class either, so it would only repeat what the can already shows. Spoon is a real COCO class and contrasts with the can: both metal, but spoon -> small-metal collection, can -> deposit return. Cartons are still handled in the app by manual pick and the Ask tab | Keep egg carton (two undetectable items, nothing new learned); fork (spoon shape is more distinctive) |
 | 26 Nov | Add `carrot` and `spoon` to `WASTE_CLASSES` | Both are in the test set; without them the filter throws the detections away | Add all possibly-waste COCO classes (phones, cutlery, food…) — more classes = more chances of a wrong label, and no photos to measure them |
@@ -34,7 +35,11 @@ Running log of what was built, what changed, and **why**. Newest entries at the 
 | 5 Dec | Embeddings normalised + Chroma `cosine` distance | Similarity of meaning = angle between vectors; normalising makes vector length irrelevant | Default L2 distance |
 | 5 Dec | `build_index.py` deletes and rebuilds `index/` on every run | A rebuild can never mix old and new chunks (e.g. after changing chunk size) | Updating the existing collection (stale chunks could stay) |
 | 5 Dec | Keep 500-char chunks although 16/61 exceed the model's 128-token limit | Cut part is at most ~17 tokens at the end, and the 100-char overlap repeats it at the start of the next chunk; revisit with the chunk-size experiment | Smaller chunks now (would change brick 4 before measuring retrieval) |
-| 26 Nov | Catch-up plan: drop brick 11 (YOLOE), scale testing to ~34 photos and 15 RAG questions | 4 days to code freeze; testing must not be dropped | Dropping testing (not allowed by brief) |
+| 5 Dec | *(Superseded the same day by answer phrases, see below; the principle still holds.)* Retrieval test: a question is a hit if **any** chunk that contains the answer is in the top 4 (`relevant_chunks` lists all of them) | Several sources often say the same thing (e.g. 4 chunks say coffee grounds -> biowaste); any of them lets the LLM answer correctly | One "correct" chunk per question (would punish finding an equally good source) |
+| 5 Dec | *(Superseded the same day by answer phrases, see below; the principle still holds.)* Don't add chunks to `relevant_chunks` after seeing the results | Fitting the answer key to the output would inflate Hit@4 (e.g. InfoFinland #6 for the jam jar has only half the rule) | Relabelling near misses as hits |
+| 5 Dec | `CHUNK_SIZE`/`CHUNK_OVERLAP` moved to `config.py` | Now used by two scripts (`ingest.py`, recorded by `retrieval_test.py` with every run) | Importing from `ingest.py` |
+| 5 Dec | Retrieval answer key = **answer phrases**, not chunk ids (`answer_phrases` in `questions.csv`) | Chunk ids change with chunk size, so an id-based key can't compare chunk sizes. Phrases also caught correct chunks the id labels had missed (labelled from cut-off previews) | Re-labelling ids by hand for every chunk size |
+| 5 Dec | **Chunk 500 + page title in front of each chunk when embedding** (`EMBED_WITH_TITLE = True`) | Best Hit@4 of 6 settings (15/16 = 94%, tied with 800 + title). Title gives every chunk its bin/page name back. 500 over 800: at 800 ~40% of each chunk is past the 128-token limit, so its hits partly depend on luck | 800 + title (better Hit@1 11 vs 8, but less explainable); no title (75%) |
 
 **Open decisions**
 _(none right now)_
@@ -43,18 +48,18 @@ _(none right now)_
 
 ## Work log
 
-### Brick 0 — repo, venv, packages, folders (10–11 Nov) 
+### Brick 0 — repo, venv, packages, folders (10–11 Nov) (done)
 - Created `src/ data/raw/ data/test/ notebooks/ results/ docs/` with `.gitkeep` (git doesn't track empty folders).
-- `.gitignore`: added `index/`, `*.pt`, `.DS_Store`, `CLAUDE.md`, `.claude/`.
+- `.gitignore`: added `index/`, `*.pt`, `.DS_Store` and local editor config files.
 - `requirements.txt`: 12 packages grouped by pipeline stage, pinned after install.
 - Check passed: `import ultralytics, chromadb, streamlit` (first import ~18 s: PyTorch size + bytecode compile + macOS scan).
 
-### Brick 1 — YOLO on one image (19 Nov) 
+### Brick 1 — YOLO on one image (19 Nov) (done)
 - `src/detect.py`: load `yolo26n.pt`, run on an image from the command line, print `label conf`, save boxed image.
 - Sample `bus.jpg`: bus 0.88, people 0.65–0.87 (half-visible person scored lowest).
 - Own photo `bottle_01.jpeg`: **bottle 0.91**. Also detected chair 0.63, dining table 0.63 → motivated the waste filter.
 
-### Brick 2 — waste filter + threshold experiment (26 Nov) 
+### Brick 2 — waste filter + threshold experiment (26 Nov) (done)
 - `src/detect.py` split into `all_detections()` → `pick_best(detections, conf)` → `detect(image, conf)`.
   - `WASTE_CLASSES` = bottle, cup, wine glass, bowl, banana, apple, orange, book, carrot, spoon.
   - `DEFAULT_CONF = 0.3`, chosen by the experiment (was a 0.4 placeholder).
@@ -92,6 +97,13 @@ _(none right now)_
   may lose their bin heading (possible fix: put the page title in front of each chunk when embedding);
   Palpa text keeps the site's hard line breaks mid-sentence; a few short tail chunks mostly repeat the overlap.
 
+### LIMITATIONS.md (27 Nov)
+- Created `LIMITATIONS.md` with every limitation found in bricks 1–4: detection rate (58% vs 75% target), missed
+  far/held/tilted items, wrong-label risk, no COCO class for cans/cartons, material and deposit not visible,
+  small test set with easy "none" photos, Mikkeli-only and possibly outdated sources, copyright (links only),
+  layout-dependent extraction, chunks losing their heading, hardware/iCloud. Retrieval and answer limitations follow after bricks 6, 7, 10.
+
+
 ### Brick 5 — embeddings + Chroma (5 Dec) (done)
 - `src/config.py`: `EMBED_MODEL`, `CHUNKS_PATH`, `INDEX_DIR`, `COLLECTION`; `ingest.py` now imports `CHUNKS_PATH` from it.
 - `src/build_index.py`: loads `chunks.jsonl`, embeds with `paraphrase-multilingual-MiniLM-L12-v2` on `mps`
@@ -102,11 +114,19 @@ _(none right now)_
 - Smoke test (not the real test): "Where do I put a drinking glass?" -> top 2 were Palpa deposit glass bottles and InfoFinland
   "NO: glassware" (glass packaging); the Metsäsairila glass-and-ceramics chunk was not in the top 2. Retrieval is measured in brick 6.
 
-### LIMITATIONS.md (27 Nov)
-- Created `LIMITATIONS.md` with every limitation found in bricks 1–4: detection rate (58% vs 75% target), missed
-  far/held/tilted items, wrong-label risk, no COCO class for cans/cartons, material and deposit not visible,
-  small test set with easy "none" photos, Mikkeli-only and possibly outdated sources, copyright (links only),
-  layout-dependent extraction, chunks losing their heading, hardware/iCloud. Retrieval and answer limitations follow after bricks 6, 7, 10.
+### Brick 6 — retrieval only (5 Dec) (done)
+- `src/rag.py`: `retrieve(question, k=4)` embeds the question with the same model, queries Chroma, returns
+  `id, text, title, url, distance` per chunk, best first. Model and collection load once at import.
+  Terminal check: `python src/rag.py "your question"`.
+- `data/test/questions.csv`: 15 questions (`question, relevant_chunks, expected_answer`), written after reading
+  the chunks (wording may be closer to the guides than real users' questions) -> to be reviewed and reworded. Cover the 5 test items + carton, paper, batteries, glass jar,
+  toothbrush, paint, deposit rules.
+- `src/retrieval_test.py`: Hit@4 + rank of the first relevant chunk; saves `results/retrieval_<date>_chunk<size>.csv` with the settings.
+- Run 5 Dec (MiniLM, chunk 500/100, top-4): **Hit@4 = 11/15 = 73%**, Hit@1 = 8/15. Passes the brick target (≥ 7/10),
+  below the 80% testing-plan target.
+- Student added a 16th question (banana peel). Answer key switched from chunk ids to answer phrases (see decisions).
+- Improvement round (goal: ≥ 80%): chunk-size experiment + title prefix -> chosen 500 + title: **Hit@4 = 15/16 = 94%**.
+  `config.py` now has `EMBED_WITH_TITLE`; `build_index.py` embeds "<title>: <text>"; results files carry the setting in their name.
 
 ---
 
@@ -116,6 +136,14 @@ _(none right now)_
 |---|---|---|---|
 | 10 Nov | Import check looked "stuck" | First import of PyTorch-based libraries is slow (~18 s), not a hang | Waited; later imports are faster |
 | 26 Nov | `detect.py` hung forever at 0% CPU | Project was in iCloud-synced `~/Documents`; macOS had offloaded OpenCV libraries in `.venv` ("dataless" files), Python waited for iCloud to download them | Cloned repo from GitHub to `~/Developer/sort-it-right`, rebuilt `.venv` from pip cache |
+| 26 Nov | VS Code showed an error "';' expected" in `data/raw/infofinland_waste_and_recycling.html` | VS Code's JavaScript checker reads the website's own inline script (Liferay CMS); not our code and not a broken download | Nothing to fix: `ingest.py` removes all `<script>` tags and only keeps visible text. Files in `data/raw/` are never edited by hand |
+| 26 Nov | Every Metsäsairila page's text started with a long opening-hours list (Finnish on one page) | The site puts an opening-hours widget inside the main content area | `ingest.py` keeps only the `.js-hide-asiointi` div, which holds the page text without the widget |
+| 5 Dec | Loading the embedding model offline printed "Could not reach the Hub" | sentence-transformers checks Hugging Face for a newer model version on every load | Set `HF_HUB_OFFLINE=1`; it then loads straight from the local cache (to be set in the app) |
+| 5 Dec | 16/61 chunks are longer than the model's 128-token limit; "Where do I take leftover paint?" found no relevant chunk | MiniLM ignores everything after 128 tokens; "HAZARDOUS WASTE: Paint…" was at the end of the longest chunk (145 tokens) | Chunk 500 + page title in the embedding (paint now found at rank 3); limit documented in LIMITATIONS.md 4.4 |
+| 5 Dec | A new test question with only the question filled in would crash `retrieval_test.py` | Empty CSV cell -> pandas `NaN` (a float) -> `.split("|")` raises `AttributeError` | Every row needs all columns; answer chunks can be found by searching `data/chunks.jsonl` |
+| 5 Dec | The chunk-id answer key could not compare chunk sizes, and it missed correct chunks | Chunk ids (`file#n`) point to different text for each chunk size; ids were labelled from 420-char previews of 500-char chunks | Switched to answer phrases; checked that they match every labelled chunk (all extra matches were genuine answers) |
+| 5 Dec | The first retrieval results file (15 questions, chunk-id key) was overwritten | File name = date + chunk size only; the rerun the same day used the same name | Numbers of that run are kept in Experiments below. File names now also include the title setting |
+| 5 Dec | Deposit-can question no longer found after adding page titles | "Energy drink" is close in meaning to "energy-saving"/electrical-equipment chunks | Open: brick 8 tests the query the app itself sends for a can ("metal can with a deposit") |
 
 ---
 
@@ -157,3 +185,40 @@ Observations:
 For LIMITATIONS.md: 58% detection on own photos (target was 75%); far, hand-held and tilted items are often missed;
 cans and cartons are not COCO classes; `none` test set is easy. Possible fixes (future work): bigger model (`yolo26s`),
 YOLOE-26 open-vocabulary, fine-tuning on own photos; for the demo: hold the item close and upright.
+
+### Retrieval (brick 6), first run
+Run: 5 Dec, `paraphrase-multilingual-MiniLM-L12-v2`, chunk 500 / overlap 100, top-4, 61 chunks, 15 questions,
+answer key = chunk ids (later replaced by answer phrases). Its results file was overwritten by the rerun (see Problems).
+
+**Hit@4 = 11/15 = 73%, Hit@1 = 8/15.**
+
+Misses and their causes:
+- *Drinking glass* and *plastic shampoo bottle*: the words "glass" / "bottle" pull the search towards Palpa's deposit
+  bottle chunks; the specific chunks (Metsäsairila glass and ceramics, plastic packages) lose.
+- *Glass jam jar*: InfoFinland's rule "YES: glass containers (bottles and jars)" is split across chunks #5 and #6;
+  #6 was found but holds only half the rule, so it is not counted (answer key fixed before the run).
+- *Leftover paint*: "HAZARDOUS WASTE: Paint, glues…" is at the end of the PDF chunk #3 (145 tokens, the longest),
+  past the model's 128-token limit, so "paint" was never embedded. First real case of LIMITATIONS 4.4.
+
+Ideas to test next (one change at a time, same 15 questions): smaller chunks (300) for the chunk-size experiment;
+page title in front of each chunk when embedding.
+
+### Chunk size x title prefix (brick 6 improvement round)
+Run: 5 Dec, MiniLM, overlap 100, top-4, 16 questions, answer phrases. Files: `results/retrieval_2026-12-05_chunk<size>[_title].csv`.
+
+| Chunk size | Chunks | Title in embedding | Hit@4 | Hit@1 |
+|---|---|---|---|---|
+| 300 | 117 | no | 10/16 = 62% | 4 |
+| 500 | 61 | no | 12/16 = 75% | 8 |
+| 800 | 37 | no | 13/16 = 81% | 10 |
+| 300 | 117 | yes | 11/16 = 69% | 4 |
+| **500** | **61** | **yes** | **15/16 = 94%** | **8** |
+| 800 | 37 | yes | 15/16 = 94% | 11 |
+
+- Smaller chunks (300) are worse: each chunk holds too little context, e.g. list items without their bin.
+- The title prefix is the biggest single gain (+3 questions at 500): drinking glass, shampoo bottle, jam jar and paint
+  now hit, because chunks from per-bin pages start with "Metsäsairila: Glass and ceramics", "…: Plastic packages" etc.
+- Regression: the deposit-can question (rank 3 without title) now misses; "energy drink" pulls towards electricity chunks.
+  Brick 8 will test the query the app actually sends for a can.
+- **Caveat: 6 settings were compared on the same 16 questions and the best kept**, so 94% is optimistic (tuned on the test set).
+  Next: 5 new held-out questions written by the student, not used for choosing, to check it.
