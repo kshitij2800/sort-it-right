@@ -4,6 +4,18 @@
 # and the questions (rag.py), otherwise the numbers can't be compared.
 EMBED_MODEL = "paraphrase-multilingual-MiniLM-L12-v2"   # understands Finnish + English
 
+# Chunking (brick 4): used by ingest.py, recorded with every retrieval test run.
+CHUNK_SIZE = 500      # characters per chunk (about 80 words)
+CHUNK_OVERLAP = 100   # characters repeated from the end of the previous chunk
+
+# Embed "<page title>: <chunk text>" instead of the chunk text alone, so a chunk from the middle of a page
+# still says which page (bin) it is about. Only the embedding changes; the stored text stays the same.
+EMBED_WITH_TITLE = True
+
 CHUNKS_PATH = "data/chunks.jsonl"   # written by ingest.py, read by build_index.py
 INDEX_DIR = "index"                 # Chroma database folder (gitignored, rebuilt by build_index.py)
 COLLECTION = "sorting_guides"       # name of the table inside the Chroma database
+
+# Answer generation (brick 7): local model run by the Ollama app (ollama pull llama3.2:3b).
+LLM_MODEL = "llama3.2:3b"
+NOT_SURE = "I'm not sure – check the guide."   # exact reply when the excerpts don't cover the item

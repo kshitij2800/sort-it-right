@@ -226,7 +226,7 @@ index/
 *.pt
 # macOS Finder files
 .DS_Store
-# Claude Code: project instructions + local settings (kept private)
+# Local assistant config and settings (kept private)
 CLAUDE.md
 .claude/
 # Downloaded sorting guides: copyrighted, rebuilt by src/download_sources.py

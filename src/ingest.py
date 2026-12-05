@@ -12,12 +12,10 @@ import pandas as pd
 from bs4 import BeautifulSoup
 from pypdf import PdfReader
 
-from config import CHUNKS_PATH
+from config import CHUNK_OVERLAP, CHUNK_SIZE, CHUNKS_PATH
 
 SOURCES_PATH = "data/sources.csv"
 RAW_DIR = "data/raw"
-CHUNK_SIZE = 500      # characters per chunk (about 80 words)
-CHUNK_OVERLAP = 100   # characters repeated from the end of the previous chunk
 
 # Where the real content is in each website's HTML (found by inspecting the pages).
 # The key is the start of the file name in data/raw/, e.g. "metsasairila_metal.html".

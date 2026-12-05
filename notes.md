@@ -40,6 +40,10 @@ Running log of what was built, what changed, and **why**. Newest entries at the 
 | 5 Dec | `CHUNK_SIZE`/`CHUNK_OVERLAP` moved to `config.py` | Now used by two scripts (`ingest.py`, recorded by `retrieval_test.py` with every run) | Importing from `ingest.py` |
 | 5 Dec | Retrieval answer key = **answer phrases**, not chunk ids (`answer_phrases` in `questions.csv`) | Chunk ids change with chunk size, so an id-based key can't compare chunk sizes. Phrases also caught correct chunks the id labels had missed (labelled from cut-off previews) | Re-labelling ids by hand for every chunk size |
 | 5 Dec | **Chunk 500 + page title in front of each chunk when embedding** (`EMBED_WITH_TITLE = True`) | Best Hit@4 of 6 settings (15/16 = 94%, tied with 800 + title). Title gives every chunk its bin/page name back. 500 over 800: at 800 ~40% of each chunk is past the 128-token limit, so its hits partly depend on luck | 800 + title (better Hit@1 11 vs 8, but less explainable); no title (75%) |
+| 5 Dec | LLM prompt: answer **only** from the numbered excerpts; bin on the first line, one-sentence reason on the second; exact reply "I'm not sure – check the guide." when the excerpts don't cover the item | Project RAG rules. A small model knows general recycling rules that may not be Mikkeli's (e.g. drinking glasses); a fixed "not sure" text can be checked automatically in tests | Free-form answers; letting the model use its own knowledge |
+| 5 Dec | `temperature: 0` for answer generation | Same question -> same answer: needed for repeatable tests and a predictable demo | Default temperature (answers vary between runs) |
+| 5 Dec | Sources under the answer come from the code (title + URL of the retrieved chunks), not from the model | The code knows exactly which chunks were given; small 3B models often invent or mix up citation numbers | Asking the model to cite [1]-[4] and parsing it |
+| 5 Dec | `LLM_MODEL` and the `NOT_SURE` text in `config.py` | Used by `rag.py`, the app and the evaluation | Hard-coding them in `rag.py` |
 
 **Open decisions**
 _(none right now)_
@@ -128,6 +132,16 @@ _(none right now)_
 - Improvement round (goal: ≥ 80%): chunk-size experiment + title prefix -> chosen 500 + title: **Hit@4 = 15/16 = 94%**.
   `config.py` now has `EMBED_WITH_TITLE`; `build_index.py` embeds "<title>: <text>"; results files carry the setting in their name.
 
+### Brick 7 — answer generation with Ollama (5 Dec) (in progress)
+- `src/rag.py`: `generate(question, chunks)` sends a system prompt with the answer rules + the 4 numbered excerpts
+  (title + text) to Ollama (`llama3.2:3b`, temperature 0) and returns the answer; `sources(chunks)` gives the unique
+  title + URL pairs shown under it. `python src/rag.py "question"` prints answer + sources.
+- `src/config.py`: `LLM_MODEL`, `NOT_SURE`.
+- Without Ollama, `generate()` raises `ConnectionError: Failed to connect to Ollama` -> the app (brick 9) will catch this
+  for its "retrieval only" fallback.
+- **To do:** install Ollama + `ollama pull llama3.2:3b`; check answers on the test questions; write ~5 out-of-scope questions
+  and check they get "I'm not sure".
+
 ---
 
 ## Problems and fixes
@@ -144,6 +158,7 @@ _(none right now)_
 | 5 Dec | The chunk-id answer key could not compare chunk sizes, and it missed correct chunks | Chunk ids (`file#n`) point to different text for each chunk size; ids were labelled from 420-char previews of 500-char chunks | Switched to answer phrases; checked that they match every labelled chunk (all extra matches were genuine answers) |
 | 5 Dec | The first retrieval results file (15 questions, chunk-id key) was overwritten | File name = date + chunk size only; the rerun the same day used the same name | Numbers of that run are kept in Experiments below. File names now also include the title setting |
 | 5 Dec | Deposit-can question no longer found after adding page titles | "Energy drink" is close in meaning to "energy-saving"/electrical-equipment chunks | Open: brick 8 tests the query the app itself sends for a can ("metal can with a deposit") |
+| 5 Dec | `generate()` failed with `ConnectionError: Failed to connect to Ollama` | Ollama (the app that runs the local model) was not installed; the `ollama` Python package is only a client for it | Install the Ollama app, then `ollama pull llama3.2:3b` |
 
 ---
 
