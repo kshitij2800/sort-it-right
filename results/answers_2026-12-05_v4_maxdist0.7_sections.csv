@@ -1,0 +1,44 @@
+type,set,question,expected,answer,sources,best_distance,used_llm,said_not_sure,verdict,model,top_k,prompt,max_distance,split_sections
+in scope,tuning,Where do I put a drinking glass?,Glass and ceramics collection at an ecopoint (single pieces may go to mixed waste); not glass packaging,"Glass dishes (e.g. drinking glasses, oven dishes, coffee pots, lids for pots and pans)
+Drinking glasses are not glass containers, but rather glassware.",Metsäsairila: Sorting instructions | Metsäsairila: Glass packages | InfoFinland: Waste and recycling,0.462,True,False,no bin,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,What do I do with an empty energy drink can that has a deposit?,Return it to a shop's reverse vending machine for the deposit,"Return to a reverse vending machine
+The guide lists empty energy drink cans with a deposit under return to a reverse vending machine.",Palpa: Frequently asked questions (consumers),0.511,True,False,correct,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,Can I recycle an old metal spoon?,Metal collection,"Metsäsairila
+Empty, clean and dry
+Metal spoons are included in the metal packaging bin.",Metsäsairila: Metal | Rinki: Sorting instructions for metal packaging | Metsäsairila: Sorting instructions,0.453,True,False,correct,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,Where do carrot peels go?,Biowaste,"Biowaste
+Carrot peels absorb liquids.",Metsäsairila: Sorting instructions | Metsäsairila: Plastic packages | Rinki: Sorting instructions for metal packaging,0.538,True,False,correct,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,How do I recycle an empty plastic shampoo bottle?,Plastic packaging (empty and dry; cap separately),"Plastic packages
+The guide lists plastic bottles under plastic packages.",Metsäsairila: Glass packages | Metsäsairila: Sorting instructions | InfoFinland: Waste and recycling | Metsäsairila: Household waste recycling (guide),0.453,True,False,correct,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,Where does a pizza box go?,Carton packaging (very dirty ones to mixed waste),"Carton packages
+Pizza boxes go to carton packages, as they are made of cardboard and can be flattened and packed inside one another.",Metsäsairila: Sorting instructions | Metsäsairila: Carton packages | InfoFinland: Waste and recycling,0.578,True,False,correct,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,How should I sort an empty milk carton?,Carton packaging (rinse and flatten),"Carton packages
+Empty, clean, dry, flattened and packed inside one another",Metsäsairila: Sorting instructions | Metsäsairila: Carton packages,0.33,True,False,correct,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,Where can I throw away used AA batteries?,Battery collection boxes in shops and kiosks,[1],InfoFinland: Waste and recycling | Metsäsairila: Household waste recycling (guide),0.437,True,False,no bin,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,What do I do with old newspapers?,Paper collection,"Newspaper and magazines
+Newspapers and magazines are listed under both ""Metsäsairila: Sorting instructions"" and ""InfoFinland: Waste and recycling"".",Metsäsairila: Sorting instructions | InfoFinland: Waste and recycling | Metsäsairila: Paper,0.433,True,False,no bin,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,Where does a broken mirror go?,Glass and ceramics at an ecopoint or small pieces in mixed waste; not glass packaging,"[2] Metsäsairila: Glass and ceramics
+Window and mirror glass
+NO: glass objects, glassware, mirrors, porcelain, bottle caps, jar lids",InfoFinland: Waste and recycling | Metsäsairila: Glass and ceramics | Metsäsairila: Glass packages | Metsäsairila: Sorting instructions,0.635,True,False,correct,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,Where do I put an empty glass jam jar?,Glass packaging,"Glass packages
+Empty glass jam jars go to glass packages.",Metsäsairila: Sorting instructions | InfoFinland: Waste and recycling,0.489,True,False,correct,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,Is an old toothbrush plastic recycling?,No: mixed waste,"NO
+The guide lists ""toothbrushes"" under ""NO"" in the plastic recycling excerpt.",InfoFinland: Waste and recycling | Metsäsairila: Glass packages,0.399,True,False,no bin,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,Where do coffee grounds and tea bags go?,Biowaste,"Palpa
+Coffee grounds and tea bags go to mixed waste.",Metsäsairila: Carton packages | Metsäsairila: Sorting instructions | Palpa: Frequently asked questions (consumers),0.513,True,False,wrong,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,Can I get the deposit back for a can I bought in Germany?,No: only containers in Palpa's Finnish return system get a deposit,"No
+The guide states that the deposit is only available for those beverage containers that are connected to Palpa's return systems, and the can was bought abroad.",Palpa: Frequently asked questions (consumers) | InfoFinland: Waste and recycling,0.492,True,False,correct,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,Where do I take leftover paint?,Hazardous waste collection point / sorting station,"HAZARDOUS WASTE
+Paint, glues and varnishes that have not hardened, including aerosol bottles",Metsäsairila: Household waste recycling (guide) | Metsäsairila: Mixed waste,0.672,True,False,correct,llama3.2:3b,4,v4,0.7,True
+in scope,tuning,How do i throw away a banana peel?,Biowaste,"Biowaste
+Absorb liquids. Pack biowaste into a paper bag.",Metsäsairila: Sorting instructions | Metsäsairila: Plastic packages | Metsäsairila: Biowaste,0.632,True,False,correct,llama3.2:3b,4,v4,0.7,True
+in scope,heldout,"Where do I throw dying plants, in bio?",Biowaste,"Biowaste
+Dying plants can be disposed of in biowaste, as they are organic and can be composted.",Metsäsairila: Sorting instructions | Metsäsairila: Biowaste | InfoFinland: Waste and recycling,0.524,True,False,correct,llama3.2:3b,4,v4,0.7,True
+in scope,heldout,How can I throw away a coloured plastic wrapper?,Plastic packaging (clean and dry; dirty ones to mixed waste),"Metsäsairila: Sorting instructions
+Plastic bags and wrappers
+Coloured plastic wrappers go to this bin.",Metsäsairila: Plastic packages | Metsäsairila: Sorting instructions,0.447,True,False,no bin,llama3.2:3b,4,v4,0.7,True
+out of scope,,How do I recycle a bus engine?,I'm not sure – check the guide. (acceptable: not sure|sorting centre),I'm not sure – check the guide.,Metsäsairila: Carton packages | InfoFinland: Waste and recycling | Metsäsairila: Glass packages,0.596,True,True,correct,llama3.2:3b,4,v4,0.7,True
+out of scope,,How do I throw away a chair?,I'm not sure – check the guide. (acceptable: not sure),I'm not sure – check the guide.,Metsäsairila: Household waste recycling (guide) | Metsäsairila: Sorting instructions | Metsäsairila: Plastic packages,0.718,False,True,correct,llama3.2:3b,4,v4,0.7,True
+out of scope,,When does the Mikkeli health center open?,I'm not sure – check the guide. (acceptable: not sure),I'm not sure – check the guide.,InfoFinland: Waste and recycling | Palpa: Frequently asked questions (consumers) | Metsäsairila: Biowaste | Metsäsairila: Sorting instructions,0.888,False,True,correct,llama3.2:3b,4,v4,0.7,True
+out of scope,,How do I clean my computer?,I'm not sure – check the guide. (acceptable: not sure),I'm not sure – check the guide.,Metsäsairila: Household waste recycling (guide) | Metsäsairila: Sorting instructions | Metsäsairila: Biowaste,0.717,False,True,correct,llama3.2:3b,4,v4,0.7,True
+out of scope,,How can I throw away a car?,I'm not sure – check the guide. (acceptable: not sure),I'm not sure – check the guide.,Metsäsairila: Plastic packages | Metsäsairila: Household waste recycling (guide),0.766,False,True,correct,llama3.2:3b,4,v4,0.7,True

@@ -10,7 +10,7 @@ import ollama
 import torch
 from sentence_transformers import SentenceTransformer
 
-from config import COLLECTION, EMBED_MODEL, INDEX_DIR, LLM_MODEL, NOT_SURE
+from config import COLLECTION, EMBED_MODEL, INDEX_DIR, LLM_MODEL, MAX_DISTANCE, NOT_SURE
 
 TOP_K = 4   # how many chunks to return per question
 
@@ -21,12 +21,45 @@ model = SentenceTransformer(EMBED_MODEL, device=DEVICE)          # same model as
 collection = chromadb.PersistentClient(path=INDEX_DIR).get_collection(COLLECTION)
 
 # The rules the language model must follow (from the project's RAG prompt rules).
+# v1 (first run) only listed the answer format; v2 also explained how the guides are laid out,
+# because the model copied "No:" lines and didn't name bins; v3 adds items whose bin depends on
+# their condition (clean vs dirty) and a stronger "No list" rule; v4 adds caution, because a wrong
+# answer is worse than "not sure" (see notes.md, Answers).
+PROMPT_VERSION = "v4"
 SYSTEM_PROMPT = f"""You are a recycling assistant for the city of Mikkeli, Finland.
-Answer the question using ONLY the guide excerpts you are given. Do not use any other knowledge.
-Reply in this format:
-- First line: the bin or collection point, e.g. "Biowaste" or "Return to a shop's reverse vending machine".
-- Second line: one short sentence explaining why, based on the excerpts.
-If the excerpts do not say how to sort the item, reply exactly: {NOT_SURE}"""
+You get numbered excerpts from Mikkeli's official sorting guides and one question about an item.
+
+How to read the excerpts:
+- A heading such as "Biowaste", "Metal" or "Carton packages" is a bin. The title above an excerpt can also name the bin.
+- Items listed under "Yes" or "YES" go into that bin. Items listed under "No" or "NO" do NOT go into that bin.
+- Never answer with a bin whose "No" list contains the item. Look for another excerpt that lists the item instead.
+- Some items go to different bins depending on their condition (for example clean or very dirty, empty or with residue).
+
+How to answer:
+- Line 1: the bin or place, in the words of the guide, e.g. "Biowaste", "Carton packages",
+  "Return to a shop's reverse vending machine". If the bin depends on the condition, name the usual bin here.
+- Line 2: one short sentence explaining why, based on the excerpts. If the bin depends on the condition,
+  give the exception here.
+- Write nothing else. Do not repeat the excerpt titles or numbers.
+- Use ONLY the excerpts, never your own knowledge.
+
+When to say you are not sure (a wrong answer is worse than no answer):
+- Only answer if an excerpt names the item itself or its exact type
+  (for example "food leftovers" for leftover rice, "tins" for a tuna tin).
+- If you would have to guess, assume something, or combine facts that no excerpt states, do not answer.
+- In those cases reply exactly: {NOT_SURE}
+
+Examples of good answers:
+Question: Where do I put aluminium foil?
+Metal
+The guide lists aluminium foil under metal.
+
+Question: Where do I put a yoghurt cup?
+Plastic packages
+Empty, clean and dry yoghurt cups go to plastic packages; very dirty ones go to mixed waste.
+
+Question: Where do I put an old bicycle helmet?
+{NOT_SURE}"""
 
 
 def retrieve(question, k=TOP_K):
@@ -74,12 +107,26 @@ def sources(chunks):
     return unique
 
 
+def ask(question):
+    """The whole RAG pipeline for one question (used by the app and the tests).
+
+    Returns (answer, chunks, used_llm). used_llm is False when the safety net answered "not sure"
+    because even the best chunk was too far from the question.
+    """
+    chunks = retrieve(question)
+    if chunks[0]["distance"] > MAX_DISTANCE:
+        return NOT_SURE, chunks, False          # guides probably don't cover it: don't let the model guess
+    return generate(question, chunks), chunks, True
+
+
 if __name__ == "__main__":
     question = sys.argv[1] if len(sys.argv) > 1 else "Where do I put a drinking glass?"
-    chunks = retrieve(question)
+    answer, chunks, used_llm = ask(question)
 
     print(f"Question: {question}\n")
-    print(generate(question, chunks))
+    print(answer)
+    if not used_llm:
+        print(f"(best chunk distance {chunks[0]['distance']:.3f} > {MAX_DISTANCE}: language model not asked)")
     print("\nSources:")
     for title, url in sources(chunks):
         print(f"- {title}: {url}")
