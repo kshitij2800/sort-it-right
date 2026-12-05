@@ -9,10 +9,10 @@ Run:
 import json
 
 import pandas as pd
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Comment
 from pypdf import PdfReader
 
-from config import CHUNK_OVERLAP, CHUNK_SIZE, CHUNKS_PATH
+from config import CHUNK_OVERLAP, CHUNK_SIZE, CHUNKS_PATH, SPLIT_SECTIONS
 
 SOURCES_PATH = "data/sources.csv"
 RAW_DIR = "data/raw"
@@ -27,13 +27,59 @@ CONTENT_SELECTORS = {
 }
 
 
-def extract_text(file):
-    """Return the readable text of one downloaded file (PDF or HTML)."""
+# Headings that appear on every Metsäsairila per-bin page. As their own sections they become short chunks
+# that match any "How do I recycle ...?" question, whatever the item, so they stay part of the text.
+GENERIC_HEADINGS = {"How to recycle?", "What’s the outcome?"}
+
+
+def html_sections(part):
+    """Split one HTML content area into (heading, text) sections at its <h2>/<h3> headings.
+
+    On the long Metsäsairila "Sorting instructions" page every bin is an <h2> ("Carton packages"),
+    on InfoFinland every bin is an <h3>, in the Palpa FAQ every question is an <h3>.
+    Bold "Yes" / "No" labels also start a section ("Glass packages – No"), so a chunk from the
+    middle of a "No" list can't be mistaken for things that DO go into the bin.
+    """
+    sections = []
+    bin_heading, heading, heading_tag, lines = "", "", None, []
+    for piece in part.find_all(string=True):          # every piece of text, in page order
+        text = piece.strip()
+        if not text or isinstance(piece, Comment):    # skip empty text and HTML comments
+            continue
+        tag = piece.find_parent(["h2", "h3"])
+        if text in GENERIC_HEADINGS:
+            tag = None                                # keep it as a normal line, not a new section
+        is_yes_no = text in ("Yes", "No") and piece.find_parent("strong") is not None
+
+        if tag is not None and tag is heading_tag:
+            bin_heading += " " + text                 # a heading split over several pieces of text
+            heading = bin_heading
+            continue
+        if tag is None and not is_yes_no:
+            lines.append(text)                        # normal text: belongs to the current section
+            continue
+
+        # A new heading or a Yes/No label: close the current section and start the next one.
+        if lines:
+            sections.append((heading, "\n".join(lines)))
+        lines = []
+        if tag is not None:
+            bin_heading, heading, heading_tag = text, text, tag
+        else:
+            heading = f"{bin_heading} – {text}"       # e.g. "Glass packages – No"
+    if lines:
+        sections.append((heading, "\n".join(lines)))
+    return sections
+
+
+def extract_sections(file):
+    """Return the readable text of one downloaded file as a list of (heading, text) sections."""
     path = f"{RAW_DIR}/{file}"
 
     if file.endswith(".pdf"):
+        # The PDF has no HTML headings: keep it as one section without a heading.
         pages = PdfReader(path).pages
-        return "\n".join(page.extract_text() for page in pages)
+        return [("", "\n".join(page.extract_text() for page in pages))]
 
     soup = BeautifulSoup(open(path, "rb").read(), "html.parser")
     # Remove parts that are never sorting information.
@@ -41,8 +87,13 @@ def extract_text(file):
         tag.decompose()
     site = file.split("_")[0]                         # "metsasairila_metal.html" -> "metsasairila"
     parts = soup.select(CONTENT_SELECTORS[site])
-    # "\n" between pieces keeps list items on their own lines.
-    return "\n".join(part.get_text("\n", strip=True) for part in parts)
+    if not SPLIT_SECTIONS:
+        # Whole page as one section; "\n" between pieces keeps list items on their own lines.
+        return [("", "\n".join(part.get_text("\n", strip=True) for part in parts))]
+    sections = []
+    for part in parts:
+        sections += html_sections(part)
+    return sections
 
 
 def clean_text(text):
@@ -78,8 +129,13 @@ if __name__ == "__main__":
 
     with open(CHUNKS_PATH, "w", encoding="utf-8") as out:
         for source in sources.itertuples():
-            text = clean_text(extract_text(source.file))
-            chunks = chunk_text(text)
+            chunks = []
+            # Chunk every section on its own and put its heading on the first line of each chunk,
+            # so a chunk never loses its bin name and never mixes the end of one bin with the next.
+            for heading, text in extract_sections(source.file):
+                for chunk in chunk_text(clean_text(text)):
+                    chunks.append(f"{heading}\n{chunk}" if heading else chunk)
+            text = "\n".join(chunks)                 # only used for the character count below
             for n, chunk in enumerate(chunks):
                 record = {
                     "id": f"{source.file}#{n}",      # unique id, e.g. "metsasairila_metal.html#0"

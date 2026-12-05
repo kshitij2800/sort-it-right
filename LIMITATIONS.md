@@ -4,7 +4,7 @@ Known limitations of Sort It Right, found while building and testing it. Each en
 the evidence, what it means for a user, and what is done about it (now or as future work).
 Details of every experiment are in [notes.md](notes.md); raw results are in [results/](results/).
 
-Last updated: 5 Dec 2026 (after bricks 1–6: detection, sources, chunking, embeddings, retrieval). Retrieval and answer generation
+Last updated: 5 Dec 2026 (after bricks 1–7: detection, sources, chunking, embeddings, retrieval, first answer run). Retrieval and answer generation
 have not been tested yet; their limitations will be added after bricks 6, 7 and 10.
 
 ---
@@ -114,8 +114,13 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
 ### 4.2 Chunks can lose their context
 - **What:** Chunks from the middle of the long Metsäsairila "Sorting instructions" page can list items
   ("Yes: Food cans") without the bin heading ("Metal") that came before them.
-- **Impact:** Retrieval may find a chunk that does not say which bin it is about. To be measured in the retrieval test (brick 6).
-- **Possible fix:** put the page title in front of each chunk when embedding.
+- **Impact:** Retrieval may find a chunk that does not say which bin it is about. The page title in the embedding (brick 6)
+  helps the search, but the model still only sees the chunk text: the pizza box is answered "Paper bags" (wrong) because
+  "pizza boxes" sits in a chunk whose "Carton packages" heading is in the previous chunk.
+- **Tried:** splitting pages at their headings and putting the heading on every chunk (`SPLIT_SECTIONS`). It fixed the
+  pizza box but lowered retrieval (15 -> 13/16) and correct answers (15 -> 12) and made coffee grounds wrong, so it is off.
+- **Future work:** give the model the neighbouring chunk as well, or a chunking that follows the page structure tested on
+  more questions than the 18 used here.
 
 ### 4.3 Smaller index than planned
 - **What:** 61 chunks instead of the planned 100–400, because the 13 pages contain only about 22,000 characters of text.
@@ -154,6 +159,39 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
 - **What:** 15 questions, each worth about 7%. They were written after reading the chunks, which may make their wording
   closer to the guides than real users' questions.
 
+## 4c. Answer generation (llama3.2:3b)
+
+### 4c.1 Out-of-scope questions are handled well
+- **What:** 5/5 questions the guides don't cover (bus engine, chair, health centre opening hours, cleaning a computer,
+  a car) got "I'm not sure – check the guide."
+
+### 4c.2 Answer quality depends on the prompt and is tuned on the test questions
+- **What:** Correct bin for 9/18 in-scope questions with the first prompt, 14/18 with v2 and **15/18 (83%) with v3**.
+  All three versions were compared on the same questions, so 83% is optimistic until checked on new questions.
+- **Impact:** Some correct answers are messy: a second line pasted from a "No:" list can contradict the bin
+  (broken mirror, plastic wrapper), and "Metsäsairila:" sometimes appears in front of the bin name.
+
+### 4c.2b Trade-off between answering and being careful
+- **What:** Prompts v2 and v3 made the model answer more often ("not sure" on in-scope questions went 4 -> 1 -> 0), and v3
+  answered a question it could not support (can bought in Germany). Prompt v4 adds caution rules; it has 1 wrong answer
+  out of 18 (v3: 2) without losing correct ones.
+- **Impact:** A small model's caution depends on the prompt wording; it is not guaranteed. A distance threshold in the
+  code is planned as a safety net that does not depend on the model.
+
+### 4c.3 Confident wrong answer for the deposit can (fixed by prompt v2)
+- **What:** "Energy drink can with a deposit" was answered "Return to a metal collection point". The deposit rule
+  (return to the shop's reverse vending machine) was not among the retrieved excerpts, and the model filled the gap.
+- **Impact:** With prompt v2/v3 the answer became "Return to a reverse vending machine" (correct), but its reason still
+  quotes the sentence about non-deposit cans, so it is partly luck. A small local model does not reliably say "not sure"
+  when the excerpts are only partly relevant.
+
+### 4c.4 The safety-net threshold rests on a thin margin
+- **What:** The app says "not sure" without asking the model when the best chunk is further than 0.70 (cosine distance)
+  from the question. On the test questions the furthest in-scope question was at 0.672 and the nearest out-of-scope
+  question at 0.596 (bus engine), so the two groups overlap and the margin above the in-scope questions is small.
+- **Impact:** New questions worded differently could be blocked ("not sure" although the guide has the answer),
+  and out-of-scope questions close to waste topics (bus engine) still depend on the model saying "not sure".
+
 ---
 
 ## 5. Hardware and setup
@@ -178,5 +216,4 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
 ## Still to be tested
 
 To be added after the remaining bricks:
-- Answers: correct bin, citations, "I'm not sure" for out-of-scope questions (brick 7).
 - End to end with real items on the camera (brick 10).

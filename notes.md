@@ -44,6 +44,19 @@ Running log of what was built, what changed, and **why**. Newest entries at the 
 | 5 Dec | `temperature: 0` for answer generation | Same question -> same answer: needed for repeatable tests and a predictable demo | Default temperature (answers vary between runs) |
 | 5 Dec | Sources under the answer come from the code (title + URL of the retrieved chunks), not from the model | The code knows exactly which chunks were given; small 3B models often invent or mix up citation numbers | Asking the model to cite [1]-[4] and parsing it |
 | 5 Dec | `LLM_MODEL` and the `NOT_SURE` text in `config.py` | Used by `rag.py`, the app and the evaluation | Hard-coding them in `rag.py` |
+| 5 Dec | Test questions split into `tuning` (the 16 used to choose retrieval settings) and `heldout` (written later by the student without looking at the chunks, never used for choosing); results reported per set | The tuning score is optimistic; the held-out score is the honest one | One mixed score |
+| 5 Dec | 5 out-of-scope questions (`data/test/out_of_scope.csv`), each with what counts as acceptable: bus engine ("not sure" or "sorting centre"), chair, health centre, cleaning a computer, car (only "not sure") | Two are borderline on purpose (large metal items, small wooden items are in the guides); deciding what is acceptable *before* the run keeps grading fair | Only clearly unrelated questions (too easy) |
+| 5 Dec | In-scope answers graded by hand (column `correct` in `results/answers_<date>.csv`); out-of-scope graded automatically (answer contains "I'm not sure") | Testing plan says "correct bin, manual vs guide"; free-text answers can't be matched by code reliably | Keyword matching of bin names (fooled by "No:" lists copied into answers) |
+| 5 Dec | Grading rule for answers: 1 = the correct bin/place is named (per the guides), 0 = wrong bin, no bin named, or "not sure" when the guide has the answer. Deposit can -> "metal collection point" graded 0 | The guides send **deposit** cans to a shop's reverse vending machine; metal collection points are for non-deposit cans (Palpa FAQ, Rinki). The 0/1 scale has no half points | Half points for partly right answers |
+| 5 Dec | Improve answers with prompt engineering first (prompt v2), switch model (qwen2.5:3b) only if still below 80% | Cheapest change first, one change at a time; prompt v2 adds how to read the guides (headings = bins, Yes/No lists) and one example answer. No recycling facts added to the prompt (would break "answer only from the guides") | Fine-tuning the model (no training data, no time); switching model first |
+| 5 Dec | Prompt v3: rule for items whose bin depends on condition (clean/dirty, empty/residue): usual bin on line 1, exception on line 2; stronger "No list" rule; second example (yoghurt cup, not a test question) | Student pointed out that pizza boxes and wrappers go to different bins depending on condition; the expected answers already say so, v2 never did | Re-grading those answers after the run (rejected: grades are not changed after seeing results) |
+| 5 Dec | Stop prompt changes after v3; check on new held-out questions instead | 3 prompt versions were tuned on the same 18 questions, so 83% is optimistic; each version also made the model less willing to say "not sure" (4 -> 1 -> 0 in scope) | More prompt rounds on the same questions |
+| 5 Dec | **A wrong answer is worse than "I'm not sure"** (student's decision). Answers are graded in 3 groups: correct / not sure or no bin / wrong; the setup with the fewest wrong answers wins, as long as enough are correct | "Not sure" sends the user to the official guide; a wrong bin sends the waste to the wrong place. Same rule as the YOLO threshold in brick 2. By this measure v1/v2/v3 have 3/3/2 wrong answers | Maximising correct answers (v3 got there by guessing more) |
+| 5 Dec | Prompt v4 = v3 + caution: answer only if an excerpt names the item or its exact type; never guess, assume or combine facts; "a wrong answer is worse than no answer"; third example whose answer is "not sure" (bicycle helmet, not a test question) | Targets wrong answers (student's measure). The "not sure" example shows the small model that this is an allowed answer | Keeping v3 (2 wrong answers) |
+| 5 Dec | Answer files get a `verdict` column (correct / not sure / no bin / wrong) instead of 0/1; v1-v3 files re-graded into it from the same grades | Matches the measure "fewest wrong answers"; "no bin" (right idea, no bin named) is unhelpful but not dangerous | 0/1 only (hides the difference between "not sure" and wrong) |
+| 5 Dec | **Safety net: `MAX_DISTANCE = 0.70`** in `config.py`. `rag.ask()` replies "not sure" without calling the model when the best chunk's cosine distance is above it | Best-chunk distances: in scope 0.367–0.672, out of scope 0.596–0.897. 0.70 stops 4/5 out-of-scope questions in code and blocks 0/18 in scope. Works even if the model misbehaves; same idea as the YOLO confidence threshold. Provisional until the held-out questions are checked | 0.75 (wider margin, catches only 2/5); no threshold (relies on the model alone) |
+| 5 Dec | `rag.ask(question)` = retrieve -> safety net -> generate, used by both the app and `answer_test.py` | The test measures exactly what the app does | Separate pipeline code in the test |
+| 5 Dec | Tried splitting pages into sections at their headings (`SPLIT_SECTIONS` in `config.py`), then turned it **off** | It fixed the pizza box but made both tests worse: retrieval 15 -> 13/16, answers 15/2/1 -> 12/5/1 (correct / no bin / wrong), and coffee grounds became a new wrong answer. Same number of wrong answers, 3 fewer correct ones. Kept as a setting (default off) so the experiment can be repeated | Keeping it for the pizza box; tuning it further on the same 18 questions (overfitting) |
 
 **Open decisions**
 _(none right now)_
@@ -139,8 +152,35 @@ _(none right now)_
 - `src/config.py`: `LLM_MODEL`, `NOT_SURE`.
 - Without Ollama, `generate()` raises `ConnectionError: Failed to connect to Ollama` -> the app (brick 9) will catch this
   for its "retrieval only" fallback.
-- **To do:** install Ollama + `ollama pull llama3.2:3b`; check answers on the test questions; write ~5 out-of-scope questions
-  and check they get "I'm not sure".
+- Ollama app installed by the student, `llama3.2:3b` pulled (2.0 GB, Q4 quantised).
+- Student wrote 5 out-of-scope questions and 2 new in-scope questions (dying plants, coloured plastic wrapper) -> `heldout` set.
+- `src/answer_test.py`: runs every in-scope and out-of-scope question through `retrieve()` + `generate()`, saves
+  `results/answers_<date>.csv`; out-of-scope auto-graded, in-scope graded by hand.
+- Run 5 Dec (llama3.2:3b, temperature 0, top-4, chunk 500 + title): **out of scope 5/5 "not sure"**; in scope: answers
+  saved for grading (preliminary reading about 9/18 correct bins; to be confirmed by hand). 23 questions in 74 s (~3 s each).
+- Retrieval held-out check: **2/2** (both rank 2); tuning set unchanged at 15/16.
+- Student graded v1: **9/18 correct bins** (tuning 8/16, held-out 1/2). Saved in `results/answers_2026-12-05_v1.csv`.
+- Prompt v2 (`PROMPT_VERSION` in `rag.py`, recorded in results and in the file name): explains headings = bins and
+  Yes/No lists, one-line bin in the guide's words, one example answer (aluminium foil, not a test question).
+- v2 graded: **14/18** (student confirmed toothbrush -> mixed waste, so "Plastic" = 0).
+- Prompt v3 (condition rule, stronger No rule, 2nd example): **15/18** (tuning 13/16, held-out 2/2); out of scope 5/5.
+- Student decision: wrong answers must be avoided even at the cost of more "not sure" -> measure = fewest wrong answers.
+  v1/v2/v3: wrong 3/3/2, not sure or no bin 6/1/1, correct 9/14/15.
+- Prompt v4 (caution rules + "not sure" example): **15 correct / 2 no bin / 1 wrong** (v3: 15 / 1 / 2). Germany can now
+  answered correctly ("no deposit"); only wrong answer left: pizza box (missing heading in the chunk).
+- Safety net: `rag.ask()` + `MAX_DISTANCE = 0.70`. Rerun: answers identical to v4 (23/23), so same verdicts;
+  the model is now skipped for 4/5 out-of-scope questions (all but the bus engine, 0.596) and 0/18 in scope.
+  File: `results/answers_2026-12-05_v4_maxdist0.7.csv` (has `best_distance`, `used_llm`).
+- Section headings in chunks (step 3, for the pizza box): `ingest.py` got `html_sections()`, which splits each page at its
+  `<h2>`/`<h3>` headings and bold Yes/No labels ("Glass packages – No") and puts the heading on the first line of every
+  chunk; 72 chunks instead of 61. Result: pizza box fixed, but retrieval 13/16 (was 15/16) and answers 12 correct / 5 no bin
+  / 1 wrong (was 15 / 2 / 1). Turned off with `SPLIT_SECTIONS = False`; rebuilt index is back to 61 chunks and 15/16.
+  Files: `results/retrieval_2026-12-05_chunk500_title_sections.csv`, `results/answers_2026-12-05_v4_maxdist0.7_sections.csv`.
+- Result files now include `_sections` in the name when the setting is on, so the two setups can't overwrite each other.
+- **Current setup for brick 7:** prompt v4, `MAX_DISTANCE = 0.70`, chunk 500 + title, no sections:
+  15 correct / 2 no bin / 1 wrong (pizza box) of 18, out of scope 5/5.
+- **Next:** (4) 5 new held-out questions from the student, run once on the current setup; then brick 8.
+  Fallback if wrong answers appear: compare qwen2.5:3b on the same measure.
 
 ---
 
@@ -159,6 +199,12 @@ _(none right now)_
 | 5 Dec | The first retrieval results file (15 questions, chunk-id key) was overwritten | File name = date + chunk size only; the rerun the same day used the same name | Numbers of that run are kept in Experiments below. File names now also include the title setting |
 | 5 Dec | Deposit-can question no longer found after adding page titles | "Energy drink" is close in meaning to "energy-saving"/electrical-equipment chunks | Open: brick 8 tests the query the app itself sends for a can ("metal can with a deposit") |
 | 5 Dec | `generate()` failed with `ConnectionError: Failed to connect to Ollama` | Ollama (the app that runs the local model) was not installed; the `ollama` Python package is only a client for it | Install the Ollama app, then `ollama pull llama3.2:3b` |
+| 5 Dec | Deposit-can question answered "Return to a metal collection point" (wrong, deposit cans go back to the shop) | Retrieval missed the deposit rule for this wording, and the model filled the gap from "non-deposit cans -> metal" | Open: improve retrieval/prompt; brick 8 tests the app's own can query |
+| 5 Dec | Plastic wrapper answered "Mixed waste…" | The model copied a line from a "No:" list in the excerpt | Open: prompt rule on Yes/No lists |
+| 5 Dec | Pizza box answered "Paper bags" (prompt v4) | The chunk with "pizza boxes" starts in the middle of the Carton packages list; its heading is in the previous chunk | Tried section headings in every chunk (fixed it, but made other answers worse, see Experiments); still open, documented in LIMITATIONS.md 4.2 |
+| 5 Dec | First section-heading version: generic chunks matched every question | Every Metsäsairila bin page has the headings "How to recycle?" and "What's the outcome?"; as own sections they became short chunks that look like any "How do I recycle…" question | Kept those two headings as normal text (`GENERIC_HEADINGS`) |
+| 5 Dec | A continuation chunk of "Glass packages" could be read as a Yes list | The "No:" label was in the previous chunk, so drinking glasses looked like glass packages | Bold Yes/No labels also start a section ("Glass packages – No") |
+| 5 Dec | The v4 + safety-net results files were overwritten by the section-heading runs | File names did not include the new setting | Section-run files renamed to `_sections`; names now include it automatically. v4 + safety net rerun after turning sections off: 23/23 answers identical to v4, verdicts copied from v4 |
 
 ---
 
@@ -237,3 +283,106 @@ Run: 5 Dec, MiniLM, overlap 100, top-4, 16 questions, answer phrases. Files: `re
   Brick 8 will test the query the app actually sends for a can.
 - **Caveat: 6 settings were compared on the same 16 questions and the best kept**, so 94% is optimistic (tuned on the test set).
   Next: 5 new held-out questions written by the student, not used for choosing, to check it.
+
+### Answers (brick 7), first run
+Run: 5 Dec, `llama3.2:3b`, temperature 0, top-4, chunk 500 + title, prompt v1. File: `results/answers_2026-12-05.csv`.
+
+- Out of scope: **5/5** answered "I'm not sure – check the guide." (incl. the borderline bus engine and chair, and the
+  "clean my computer" trap).
+- In scope (18): preliminary reading about **9/18 correct bins** (to be confirmed by hand). Patterns:
+  1. **Too cautious (4):** broken mirror, toothbrush, can bought in Germany, leftover paint -> "not sure" although a chunk
+     with the answer was retrieved. Safe failure (user is sent to the guide).
+  2. **Confidently wrong (2):** deposit can -> "metal collection point" (the one retrieval miss: the deposit rule was not in
+     the excerpts, so the model generalised from "non-deposit cans -> metal"); coloured plastic wrapper -> "mixed waste"
+     (copied a line from a "No:" list).
+  3. **No bin named (3):** pizza box ("the bin marked 'Metsäsairila: Sorting instructions'"), milk carton, newspapers.
+     Chunks from the middle of the long "Sorting instructions" page don't contain their heading (e.g. "Carton packages"),
+     so the model can't tell which bin a list belongs to. The title prefix fixed this for search, not for the model.
+  4. **Format ignored:** answers copy source titles ("Metsäsairila: Metal") and run longer than two lines.
+
+### Answers, prompt v2
+Run: 5 Dec, same settings as v1, prompt v2. File: `results/answers_2026-12-05_v2.csv`.
+
+| | v1 | v2 |
+|---|---|---|
+| In scope, correct bin | 9/18 (50%) | 14/18 (78%) — tuning 13/16, held-out 1/2 |
+| In scope, "not sure" | 4 | 1 |
+| In scope, confidently wrong | 2 (deposit can, wrapper) | 3 (pizza box -> "paper bags", toothbrush -> plastic, wrapper -> mixed waste) |
+| Out of scope, "not sure" | 5/5 | 5/5 |
+
+- Fixed by v2: deposit can (reverse vending machine, although the reason quotes the non-deposit sentence), milk carton,
+  newspapers, paint, broken mirror (right bin, but a contradicting second line "NO: broken glass objects").
+- Trade-off: fewer "not sure" answers but one more confidently wrong one; the project rule says a wrong answer is worse than a miss.
+- Still wrong: two "No:" list misreads (toothbrush, wrapper) despite the new rule; pizza box = missing heading
+  ("Pizza boxes" listed in a chunk whose "Carton packages" heading is in the previous chunk).
+- Format still not always followed (source titles copied, a list pasted for the pizza box).
+
+### Answers, prompt v3
+Run: 5 Dec, same settings, prompt v3. File: `results/answers_2026-12-05_v3.csv`.
+
+| | v1 | v2 | v3 |
+|---|---|---|---|
+| In scope, correct bin | 9/18 (50%) | 14/18 (78%) | **15/18 (83%)** — tuning 13/16, held-out 2/2 |
+| In scope, "not sure" | 4 | 1 | 0 |
+| In scope, confidently wrong | 2 | 3 | 2 (pizza box -> "paper bags"; can bought in Germany -> "reverse vending machine") |
+| Out of scope, "not sure" | 5/5 | 5/5 | 5/5 |
+
+- Gained: coloured plastic wrapper (now "Plastic packages" first, but followed by a pasted "No:" list).
+- Lost: can bought in Germany went from a safe "not sure" to a wrong answer. Each prompt version made the model
+  more willing to answer (in-scope "not sure": 4 -> 1 -> 0).
+- Toothbrush: "No" (correct that it isn't plastic) but no bin named -> 0.
+- Answer quality: contradicting second lines (mirror, wrapper) from pasted "NO:" lines; "Metsäsairila:" sometimes
+  in front of the bin (can be stripped by the app). Pizza box = missing heading in the chunk (data problem, not prompt).
+- 83% is tuned on these questions; to be checked on new held-out questions.
+
+### Answers, prompt v4 (caution)
+Run: 5 Dec, same settings, prompt v4. File: `results/answers_2026-12-05_v4.csv`. All four versions graded in 3 groups:
+
+| | Correct | Not sure / no bin | Wrong | Out of scope "not sure" |
+|---|---|---|---|---|
+| v1 | 9 | 6 | 3 | 5/5 |
+| v2 | 14 | 1 | 3 | 5/5 |
+| v3 | 15 | 1 | 2 | 5/5 |
+| **v4** | **15 (83%)** | **2** | **1** | **5/5** |
+
+- The caution rule cost no correct answers and fixed the Germany can ("No – deposit only for containers in Palpa's
+  system"); the deposit-can answer now also gives the right reason.
+- Spoon dropped to "no bin" (line 1 "Metsäsairila", bin only implied by "small metal items"); toothbrush stays "No" without a bin.
+- Only wrong answer: pizza box -> "Paper bags" (data problem: the chunk's "Carton packages" heading is in the previous chunk).
+- Still tuned on the same 18 questions; held-out check pending.
+
+### Safety-net threshold (best-chunk distance)
+Best retrieved chunk's cosine distance per question (MiniLM, chunk 500 + title, 5 Dec):
+- In scope (18): 0.367 (milk carton) … 0.672 (leftover paint).
+- Out of scope (5): bus engine 0.596, chair 0.710, cleaning a computer 0.717, car 0.766, health centre 0.897.
+- The groups overlap: the bus engine is closer than 4 in-scope questions, so no threshold can catch it without blocking
+  real questions; the model handles it ("not sure").
+
+| Threshold | Out of scope stopped by code | In scope blocked | Margin above furthest in-scope |
+|---|---|---|---|
+| **0.70 (chosen, provisional)** | 4/5 | 0/18 | 0.028 (thin) |
+| 0.75 | 2/5 | 0/18 | 0.078 |
+
+Chosen 0.70 because a "not sure" is better than a wrong answer; to be checked with the held-out questions
+(if real questions get blocked, raise to 0.75).
+
+### Section headings in chunks (step 3, pizza box)
+Run: 5 Dec, prompt v4, `MAX_DISTANCE` 0.70, chunk 500 + title, with and without `SPLIT_SECTIONS`.
+
+| | Chunks | Hit@4 tuning | Hit@4 held-out | Correct | Not sure / no bin | Wrong | Out of scope |
+|---|---|---|---|---|---|---|---|
+| **Without sections (kept)** | 61 | 15/16 | 2/2 | 15 | 2 | 1 (pizza box) | 5/5 |
+| With sections | 72 | 13/16 | 2/2 | 12 | 5 | 1 (coffee grounds) | 5/5 |
+
+Answers that changed (with sections):
+- Better: pizza box wrong -> correct ("Carton packages"); spoon no bin -> correct ("metal packaging bin", borderline: bin named on line 2).
+- Worse: drinking glass, AA batteries ("[1]"), newspapers, plastic wrapper correct -> no bin (the model copied the
+  heading line instead of naming a bin); coffee grounds correct -> **wrong** ("Palpa / mixed waste").
+- Retrieval misses with sections: deposit can, shampoo bottle and coffee grounds (both rank 5).
+
+Why it got worse (likely): shorter sections give shorter chunks, and a chunk now starts with a heading that is often a
+list label rather than a bin, which the small model copies as its answer. Distances for the safety net did not change
+the decision (in scope max 0.672, out of scope from 0.596), so 0.70 still holds.
+
+Decision: off. It swaps one wrong answer for another and loses 3 correct answers.
+

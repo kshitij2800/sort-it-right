@@ -12,7 +12,7 @@ from datetime import date
 
 import pandas as pd
 
-from config import CHUNK_OVERLAP, CHUNK_SIZE, EMBED_MODEL, EMBED_WITH_TITLE
+from config import SPLIT_SECTIONS, CHUNK_OVERLAP, CHUNK_SIZE, EMBED_MODEL, EMBED_WITH_TITLE
 from rag import TOP_K, retrieve
 
 QUESTIONS_PATH = "data/test/questions.csv"
@@ -40,24 +40,29 @@ for q in questions.itertuples():
     rank = first_hit_rank(found, q.answer_phrases.split("|"))
     rows.append({
         "question": q.question,
+        "set": q.set,                       # "tuning" (used to choose settings) or "heldout" (never used)
         "hit": rank is not None,
         "rank": rank,
         "top_ids": "|".join(chunk["id"] for chunk in found),
         "top_distance": round(found[0]["distance"], 3),
         # settings, so every saved run says how it was made
         "model": EMBED_MODEL, "chunk_size": CHUNK_SIZE, "overlap": CHUNK_OVERLAP, "top_k": TOP_K,
-        "embed_with_title": EMBED_WITH_TITLE,
+        "embed_with_title": EMBED_WITH_TITLE, "split_sections": SPLIT_SECTIONS,
     })
     print(f"{'HIT ' if rank else 'MISS'} rank {rank or '-'}  {q.question}")
 
 results = pd.DataFrame(rows)
-hits = results["hit"].sum()
-hit_at_1 = (results["rank"] == 1).sum()
 
 today = date.today().isoformat()
-path = f"results/retrieval_{today}_chunk{CHUNK_SIZE}{'_title' if EMBED_WITH_TITLE else ''}.csv"
+path = (f"results/retrieval_{today}_chunk{CHUNK_SIZE}{'_title' if EMBED_WITH_TITLE else ''}"
+        f"{'_sections' if SPLIT_SECTIONS else ''}.csv")
 results.to_csv(path, index=False)
 
-print(f"\nHit@{TOP_K}: {hits}/{len(results)} = {hits / len(results):.0%}   "
-      f"(Hit@1: {hit_at_1}/{len(results)})")
+# Report each set separately: the held-out score is the honest one, the tuning score is optimistic.
+print()
+for set_name, group in results.groupby("set", sort=False):
+    hits = group["hit"].sum()
+    hit_at_1 = (group["rank"] == 1).sum()
+    print(f"Hit@{TOP_K} {set_name:8}: {hits}/{len(group)} = {hits / len(group):.0%}   "
+          f"(Hit@1: {hit_at_1}/{len(group)})")
 print(f"Settings: {EMBED_MODEL}, chunk {CHUNK_SIZE}/{CHUNK_OVERLAP}, top-{TOP_K}, title {EMBED_WITH_TITLE}. Saved {path}")
