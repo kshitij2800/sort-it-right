@@ -12,9 +12,10 @@ import pandas as pd
 from bs4 import BeautifulSoup
 from pypdf import PdfReader
 
+from config import CHUNKS_PATH
+
 SOURCES_PATH = "data/sources.csv"
 RAW_DIR = "data/raw"
-CHUNKS_PATH = "data/chunks.jsonl"
 CHUNK_SIZE = 500      # characters per chunk (about 80 words)
 CHUNK_OVERLAP = 100   # characters repeated from the end of the previous chunk
 

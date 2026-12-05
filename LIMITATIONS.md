@@ -4,7 +4,7 @@ Known limitations of Sort It Right, found while building and testing it. Each en
 the evidence, what it means for a user, and what is done about it (now or as future work).
 Details of every experiment are in [notes.md](notes.md); raw results are in [results/](results/).
 
-Last updated: 27 Nov 2026 (after bricks 1–4: detection, sources, chunking). Retrieval and answer generation
+Last updated: 5 Dec 2026 (after bricks 1–5: detection, sources, chunking, embeddings). Retrieval and answer generation
 have not been tested yet; their limitations will be added after bricks 6, 7 and 10.
 
 ---
@@ -123,6 +123,13 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
   line breaks in the middle of sentences.
 - **Impact:** Small effect expected; noted for the chunk-size experiment.
 
+### 4.4 Part of some chunks is invisible to the search
+- **What:** The embedding model (`paraphrase-multilingual-MiniLM-L12-v2`) reads at most 128 tokens. 16 of the 61 chunks
+  are longer (129–145 tokens), so their last few words are not part of the embedding.
+- **Impact:** Small: the 100-character overlap repeats a chunk's end at the start of the next chunk, so only the last
+  chunk of a page can lose text from the search. The full text is still stored and shown.
+- **Possible fix:** smaller chunks (tested in the chunk-size experiment) or a model with a longer input limit.
+
 ---
 
 ## 5. Hardware and setup
@@ -132,7 +139,12 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
   with a CPU fallback; the language model runs locally with Ollama (a small 3B model).
 - **Impact:** A small local model may give weaker answers than a large cloud model; speed on other machines is untested.
 
-### 5.2 Project must not live in an iCloud-synced folder
+### 5.2 Offline use needs the model downloaded once
+- **What:** The embedding model (~470 MB) is downloaded from Hugging Face on the first run. Afterwards it loads from
+  the local cache, but only skips the internet check when `HF_HUB_OFFLINE=1` is set.
+- **Impact:** A fresh machine needs internet once; without the setting, an offline start can be slower and print warnings.
+
+### 5.3 Project must not live in an iCloud-synced folder
 - **What:** When the project was in `~/Documents`, macOS offloaded parts of the virtual environment to iCloud
   and imports hung forever.
 - **Handled by:** the project was moved to `~/Developer`. Anyone running it on a Mac should avoid iCloud-synced folders.

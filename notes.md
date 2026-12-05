@@ -30,6 +30,10 @@ Running log of what was built, what changed, and **why**. Newest entries at the 
 | 26 Nov | Per-site CSS selectors for the main content (`CONTENT_SELECTORS` in `ingest.py`) | Removes menus, footers and Metsäsairila's opening-hours box, which would otherwise end up in chunks | Whole page text (menus + opening hours in every chunk); hand-copying text (not reproducible) |
 | 26 Nov | Accept 61 chunks (plan said 100–400) | 13 pages hold only ~22,000 chars of real text -> ~60 chunks at 500 chars. The target was a guess made before the documents existed; the point is readable chunks with sources | Adding more pages just to hit a number |
 | 26 Nov | `data/chunks.jsonl` is **not** committed (gitignored) | It contains the guides' text word for word, same copyright reason as `data/raw/`. Rebuilt by `download_sources.py` + `ingest.py` | Committing it (as first planned) |
+| 5 Dec | `src/config.py` for settings shared by several scripts (embedding model, chunks path, index folder, collection name) | `build_index.py` and `rag.py` must use the **same** embedding model, or question and chunk vectors can't be compared; one place to change it | Constants copied into each script (easy to get out of sync) |
+| 5 Dec | Embeddings normalised + Chroma `cosine` distance | Similarity of meaning = angle between vectors; normalising makes vector length irrelevant | Default L2 distance |
+| 5 Dec | `build_index.py` deletes and rebuilds `index/` on every run | A rebuild can never mix old and new chunks (e.g. after changing chunk size) | Updating the existing collection (stale chunks could stay) |
+| 5 Dec | Keep 500-char chunks although 16/61 exceed the model's 128-token limit | Cut part is at most ~17 tokens at the end, and the 100-char overlap repeats it at the start of the next chunk; revisit with the chunk-size experiment | Smaller chunks now (would change brick 4 before measuring retrieval) |
 | 26 Nov | Catch-up plan: drop brick 11 (YOLOE), scale testing to ~34 photos and 15 RAG questions | 4 days to code freeze; testing must not be dropped | Dropping testing (not allowed by brief) |
 
 **Open decisions**
@@ -87,6 +91,16 @@ _(none right now)_
 - Known weak spots, to watch in brick 6: chunks from the middle of the long Metsäsairila "Sorting instructions" page
   may lose their bin heading (possible fix: put the page title in front of each chunk when embedding);
   Palpa text keeps the site's hard line breaks mid-sentence; a few short tail chunks mostly repeat the overlap.
+
+### Brick 5 — embeddings + Chroma (5 Dec) (done)
+- `src/config.py`: `EMBED_MODEL`, `CHUNKS_PATH`, `INDEX_DIR`, `COLLECTION`; `ingest.py` now imports `CHUNKS_PATH` from it.
+- `src/build_index.py`: loads `chunks.jsonl`, embeds with `paraphrase-multilingual-MiniLM-L12-v2` on `mps`
+  (384 numbers per chunk, normalised), deletes the old `index/`, stores ids, texts, embeddings and `file/title/url` metadata in Chroma.
+- Run 5 Dec: **61 chunks indexed**, `index/` = 872 KB. First run downloads the model (~470 MB) once.
+- Checks: model loads offline with `HF_HUB_OFFLINE=1` (without it, it first tries the internet, then uses the cache);
+  16/61 chunks are over the 128-token limit (129–145 tokens) -> their last few tokens are not embedded.
+- Smoke test (not the real test): "Where do I put a drinking glass?" -> top 2 were Palpa deposit glass bottles and InfoFinland
+  "NO: glassware" (glass packaging); the Metsäsairila glass-and-ceramics chunk was not in the top 2. Retrieval is measured in brick 6.
 
 ### LIMITATIONS.md (27 Nov)
 - Created `LIMITATIONS.md` with every limitation found in bricks 1–4: detection rate (58% vs 75% target), missed
