@@ -73,6 +73,9 @@ Running log of what was built, what changed, and **why**. Newest entries at the 
 | 6 Dec | One-line instructions at the top of each tab; examples only use items that are answered correctly | Done-when of brick 9 is "a classmate can use it without help"; pizza box was removed from the examples twice because it is the known wrong answer | A separate help page |
 | 6 Dec | Held-out set extended to 8 in-scope + 2 out-of-scope questions, written by the student without looking at the guides; answer keys written from the guide text and agreed **before** the run; run once, not tuned afterwards | The tuning scores are optimistic (settings and prompt were chosen on them); the held-out score is the honest one for the teacher. Student first wrote 5 questions, 2 of them not in the guides (blade, car tyres) -> moved to out of scope; 3 clearly covered items added (phones, shoes, pillows) so the in-scope held-out set is not too thin | Using only the first 5 (only 1 clearly in scope); tuning again after seeing the held-out answers |
 | 6 Dec | `out_of_scope.csv` got a `set` column (old 5 = tuning, new 2 = heldout) | Report held-out out-of-scope separately, like the in-scope questions | One mixed score |
+| 6 Dec | `evaluate.ipynb` reads the saved result files instead of re-running YOLO and the language model | The numbers are then exactly the graded ones in `notes.md` (verdicts are hand-graded and stored in the CSVs); the notebook runs in seconds; re-running the model could change answers and would need re-grading | Re-running every test inside the notebook |
+| 6 Dec | Detection reported two ways: all 34 photos (24 correct = 71%) and the detection rate on the 24 photos of detectable items (14 = 58%); the 58% is compared with the 75% target | The can and "none" photos are correct almost automatically and would make the score look better than it is | Only the 34-photo score |
+| 6 Dec | End-to-end test recorded by hand in `data/test/end_to_end.csv` (item, expected bin, detected, choice, app answer, verdict, notes); the notebook reports it when filled | The live camera test can't be scripted; a fixed sheet makes the result reproducible and gradable like the other tests | Notes in free text |
 
 **Open decisions**
 _(none right now)_
@@ -267,6 +270,18 @@ Plan: 9.1 layout + Ask tab + fallback, 9.2 Scan tab, 9.3 tidy answers, 9.4 sideb
 - **Held-out results: retrieval Hit@4 5/8 = 62% (tuning 94%); answers 5 correct / 2 not sure / 1 wrong of 8;
   out of scope 1/2.** Files: `results/retrieval_2026-12-06_chunk500_title.csv`, `results/answers_2026-12-06_v4_maxdist0.7.csv`.
 - Not tuned afterwards: fixing these answers now would turn the held-out set into another tuning set.
+
+### Brick 10 — evaluation notebook (6 Dec) (in progress)
+- `notebooks/evaluate.ipynb`: one section per test of the testing plan (detection + confusion matrix + per scenario,
+  threshold, retrieval chunk-size experiment + tuning/held-out, answers per prompt version + tuning/held-out, out of
+  scope, bridge questions, end to end) and a summary table against the targets. Reads `results/*.csv`; saves charts as
+  `results/eval_2026-12-06_<name>.png` and the table as `results/eval_2026-12-06_summary.csv`. Run with outputs saved,
+  so the charts are visible on GitHub without running it.
+- Executed from the terminal with `nbclient` (installed in the venv only for this; VS Code's Run All needs only `ipykernel`).
+- Two chart fixes after looking at them: legend moved outside the answers chart (it covered a bar), white numbers on
+  dark squares in the confusion matrix.
+- `data/test/end_to_end.csv` created (header only).
+- **Still to do:** end-to-end test with real items on the camera (student), then run the notebook again.
 
 ---
 
@@ -545,4 +560,22 @@ What it shows:
 - Wrong answers stay rare (1 of 8 in scope), and both wrong answers follow a retrieval miss or a near-miss: when the right
   chunk is not found, the small model sometimes guesses instead of saying not sure.
 - Casual wording ("where do i dispose …") differs from the "Where do I put…" questions the prompt was tuned on.
+
+### Evaluation summary (brick 10, 6 Dec)
+From `notebooks/evaluate.ipynb` (`results/eval_2026-12-06_summary.csv`):
+
+| Test | Result | Target | Met |
+|---|---|---|---|
+| Detection rate (24 detectable photos, conf 0.3) | 58% | >= 75% | no |
+| Wrong labels (34 photos, conf 0.3) | 0 | as few as possible | yes |
+| Retrieval Hit@4, tuning (16) | 94% | >= 80% | yes |
+| Retrieval Hit@4, held-out (8) | 62% | >= 80% | no |
+| Answers correct, tuning (16) | 81% (1 wrong) | >= 80% | yes |
+| Answers correct, held-out (8) | 62% (1 wrong) | >= 80% | no |
+| Out of scope "not sure", tuning / held-out | 5/5, 1/2 | all | yes / no |
+| Bridge questions, wrong bin (20) | 0 | as few as possible | yes |
+| End to end (real items) | not run yet | report honestly | - |
+
+Detection per scenario (24 detectable photos): easy 100%, dim 100%, clutter 50%, held 50%, far 25%, odd pose 25%:
+light is not the problem, distance and angle are.
 

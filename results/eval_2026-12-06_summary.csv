@@ -1,0 +1,13 @@
+test,result,target,met
+"Detection rate (24 detectable photos, conf 0.3)",58%,>= 75%,no
+"Wrong labels (34 photos, conf 0.3)",0,as few as possible,yes
+"Retrieval Hit@4 (tuning, 16 questions)",94%,>= 80%,yes
+"Retrieval Hit@4 (heldout, 8 questions)",62%,>= 80%,no
+"Answers: correct bin (tuning, 16 questions)",81%,>= 80%,yes
+Answers: wrong bin (tuning),1,as few as possible,no
+"Answers: correct bin (heldout, 8 questions)",62%,>= 80%,no
+Answers: wrong bin (heldout),1,as few as possible,no
+Out of scope: 'not sure' (tuning),5/5,all,yes
+Out of scope: 'not sure' (heldout),1/2,all,no
+Bridge questions: wrong bin (20 questions),0,as few as possible,yes
+End to end (real items),not run yet,report honestly,-
