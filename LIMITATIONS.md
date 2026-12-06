@@ -170,6 +170,9 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
   All three versions were compared on the same questions, so 83% is optimistic until checked on new questions.
 - **Impact:** Some correct answers are messy: a second line pasted from a "No:" list can contradict the bin
   (broken mirror, plastic wrapper), and "Metsäsairila:" sometimes appears in front of the bin name.
+- **How it is handled:** the app cleans the answer before showing it (`rag.clean_answer()`: removes "[n]", site names,
+  copied "No" labels and "NO:" lists). It only removes text, it cannot add a missing bin, so "no bin" answers stay
+  unhelpful. The test results are measured on the raw answers.
 
 ### 4c.2b Trade-off between answering and being careful
 - **What:** Prompts v2 and v3 made the model answer more often ("not sure" on in-scope questions went 4 -> 1 -> 0), and v3
@@ -191,6 +194,8 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
   question at 0.596 (bus engine), so the two groups overlap and the margin above the in-scope questions is small.
 - **Impact:** New questions worded differently could be blocked ("not sure" although the guide has the answer),
   and out-of-scope questions close to waste topics (bus engine) still depend on the model saying "not sure".
+- **Seen in the app (6 Dec):** "where do I throw a carrot" was blocked (0.743) and "where do I throw a carrort" (typo, 0.711).
+  Casual wording ("throw") and typos move a question further from the guide text.
 
 ---
 

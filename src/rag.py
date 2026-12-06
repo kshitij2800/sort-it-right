@@ -3,6 +3,7 @@
 Try it from the terminal (Ollama app must be running):
     python src/rag.py "Where do I put a drinking glass?"
 """
+import re
 import sys
 
 import chromadb
@@ -105,6 +106,36 @@ def sources(chunks):
         if (chunk["title"], chunk["url"]) not in unique:
             unique.append((chunk["title"], chunk["url"]))
     return unique
+
+
+# Page names in the source titles that are not bins ("Metsäsairila: Sorting instructions" names a page, not a bin).
+NOT_BINS = {"sorting instructions", "household waste recycling (guide)", "frequently asked questions (consumers)",
+            "sorting instructions for metal packaging", "waste and recycling", ""}
+SITES = ("Metsäsairila", "Rinki", "Palpa", "InfoFinland")
+
+
+def clean_answer(answer):
+    """Tidy the model's answer for the app, without changing which bin it names.
+
+    The small model sometimes copies parts of the excerpts into its answer (seen in the test runs):
+    "[1]", "Metsäsairila: " in front of the bin, page names, a lone "No" label or a "NO: ..." list.
+    The tests keep the raw answer; only the app shows the cleaned one.
+    """
+    cleaned = []
+    for n, line in enumerate(answer.splitlines()):
+        line = re.sub(r"^\[\d+\]\s*", "", line.strip())          # "[2] Metal" -> "Metal"
+        for site in SITES:                                          # "Metsäsairila: Metal" -> "Metal"
+            if line == site or line.startswith(site + ":"):
+                line = line[len(site):].lstrip(": ").strip()
+                if line.lower() in NOT_BINS:                        # only a site or page name: drop it
+                    line = ""
+        if n > 0 and line.lower() in ("yes", "no"):                 # copied list label (line 1 may be a real yes/no)
+            line = ""
+        if line.lower().startswith("no:"):                          # copied "NO: ..." list, contradicts the bin
+            line = ""
+        if line and (not cleaned or line.lower() != cleaned[-1].lower()):   # skip empty and repeated lines
+            cleaned.append(line)
+    return "\n".join(cleaned) if cleaned else NOT_SURE
 
 
 def ask(question):

@@ -62,6 +62,15 @@ Running log of what was built, what changed, and **why**. Newest entries at the 
 | 6 Dec | Bridge question template "Where do I put a/an <choice>?" instead of "How do I sort a/an <choice>?" | Both templates run on all bridge items: 4 wrong answers vs 6 ("How do I sort a drinking glass?" -> Glass packages, wrong). The brick 7 prompt was tuned mostly on "Where do I put" questions | Keeping "How do I sort" |
 | 6 Dec | Choice names in the guides' words: "glass cup" -> "drinking glass", "paper cup" -> "cardboard disposable cup" | "glass cup" was answered Glass packages (wrong) with both templates; the guides say drinking glasses are glassware (not glass packages) and cardboard disposable tableware goes to carton packages | Leaving the names and changing the prompt |
 | 6 Dec | Removed choices the guides don't cover: plastic cup, plastic bowl, plastic spoon | The model made up "the guide lists plastic spoons/bowls under plastic packages"; a missing choice sends the user to the Ask tab instead, a made-up answer sends waste to the wrong bin | Keeping them (wrong answers) |
+| 6 Dec | App loads the models through one `@st.cache_resource` function that imports `bridge`, `detect`, `rag` | Streamlit reruns the whole script after every click; the cached function runs once, so YOLO, MiniLM and the index load once, with a spinner on first start | Importing at the top (works, but no spinner and no visible caching, which CLAUDE.md asks for) |
+| 6 Dec | Retrieval-only fallback: the app catches `ConnectionError` from Ollama and shows the 4 best guide excerpts with a warning | Required by the RAG rules: the demo must not crash if Ollama fails; the excerpts still contain the answer most of the time (Hit@4 15/16) | Showing an error only |
+| 6 Dec | `HF_HUB_OFFLINE=1` set inside `app.py` before the models load | The demo must work without internet; no need to remember an environment variable | Setting it in the terminal before `streamlit run` (easy to forget) |
+| 6 Dec | Scan tab choices as `st.radio(..., index=None)` instead of one button per choice | Streamlit reruns the script on every click; a button is only "pressed" during one rerun, a radio keeps its value, so the answer stays on screen. `index=None` = nothing picked until the user chooses | `st.button` per choice (answer disappears on the next click) |
+| 6 Dec | Photo upload as a backup in a closed expander under the camera ("Camera not working? Upload a photo instead"); the camera photo wins if both exist | Demo-day safety net if the camera or light fails at the station. Student's choice: the demo uses the live camera, otherwise the point of YOLO is lost, so the upload stays hidden | No upload (no backup); upload as an equal option (would compete with the camera) |
+| 6 Dec | `rag.clean_answer()` tidies the answer for display only: removes "[n]", site names in front of the bin ("Metsäsairila: Metal" -> "Metal"), lines that are only a site/page name, lone "Yes"/"No" after line 1, "NO: ..." list lines, repeated lines; an answer with nothing left becomes "not sure" | Rules taken from the real messy answers in the result files; checked on all of them that no rule changes which bin is named. Tests keep the raw answer, so the measured scores stay honest | Asking the model for cleaner answers (another prompt round, tuned on the same questions); showing raw answers |
+| 6 Dec | Hint under "not sure" answers ("Try naming the material or type of waste, e.g. vegetable peels"), plus "No close match in the sorting guides" when the safety net answered | Student found every carrot question ended in "not sure" with no way forward; the hint tells the user what to try | No hint |
+| 6 Dec | Sidebar: detection confidence slider (default `DEFAULT_CONF` 0.3) and a "Retrieval only" switch; caption with the models and sources | The slider shows the brick 2 trade-off live at the demo; the switch shows the RAG fallback without quitting Ollama. Defaults are the values chosen in the experiments, so the app behaves as tested unless changed | Settings hard-coded (nothing to show the teacher); more settings such as top-k (more ways to break the demo) |
+| 6 Dec | One-line instructions at the top of each tab; examples only use items that are answered correctly | Done-when of brick 9 is "a classmate can use it without help"; pizza box was removed from the examples twice because it is the known wrong answer | A separate help page |
 
 **Open decisions**
 _(none right now)_
@@ -223,6 +232,30 @@ _(none right now)_
 - *Why `keep_default_na=False`:* pandas reads an empty cell as NaN (a float), and `.split("|")` on a float crashes; this is
   the same crash as the empty cell in `questions.csv` (brick 6).
 
+### Brick 9 — Streamlit app (6 Dec) (in progress)
+Plan: 9.1 layout + Ask tab + fallback, 9.2 Scan tab, 9.3 tidy answers, 9.4 sidebar + classmate test.
+- 9.1 `app.py`: Scan and Ask tabs, models loaded once (`load_models()` with `@st.cache_resource`), Ask tab answer card
+  (line 1 = bin as heading, line 2 = reason, sources as links), retrieval-only fallback when Ollama is not running.
+- Checked with Streamlit's `AppTest` (runs the app without a browser): no errors; "Where do I put a pizza box?" gives the
+  known wrong answer (LIMITATIONS 4.2), so the example in the question box is coffee grounds instead. With Ollama
+  unreachable (`OLLAMA_HOST=127.0.0.1:1`) the warning and 4 excerpts are shown, no crash.
+- Student tried the Ask tab: "where do I throw a carrort" -> "not sure". Cause: best chunk at 0.743 > `MAX_DISTANCE` 0.70,
+  so the safety net answered without the model (first real in-scope question blocked, as LIMITATIONS 4c.4 warned). Even
+  below the threshold the model says "not sure", because the guides only say "fruit and vegetable peels" / "food scraps".
+  Other everyday questions (plastic bottle, banana peel, milk carton, coffee grounds) were answered.
+- 9.2 Scan tab: `st.camera_input` -> `detect.detect()` -> photo with the box drawn (`draw_box()`, PIL) -> choices as a
+  radio (only for bottle, cup, bowl, spoon) -> `bridge.make_query()` -> same answer card as the Ask tab. Nothing detected
+  -> message to retry or use the Ask tab. Checked on test photos (bottle, glass -> cup, can -> bottle, carrot, spoon, empty).
+- Added a photo upload as a demo backup (closed expander under the camera, same `scan()` path).
+- 9.3 `rag.clean_answer()` + hint under "not sure". Before/after checked on every distinct answer in the v4, sections and
+  bridge result files, e.g. "[2] Metsäsairila: Glass and ceramics / … / NO: glass objects…" -> "Glass and ceramics / Window
+  and mirror glass"; "[1]" -> "not sure". Answers that never named a bin ("Metsäsairila / Empty, clean and dry metal cans…")
+  now start with their reason: still no bin, but no longer a page name pretending to be one. App checked with `AppTest`.
+- 9.4 sidebar (confidence slider, retrieval-only switch, models caption) and a usage line per tab. The fallback display is
+  one function `show_excerpts()` used by both the switch and the Ollama `ConnectionError`. Checked with `AppTest`:
+  default 0.3, switch on -> 4 excerpts, switch off -> normal answer, no errors.
+- **Still to do for "done":** classmate test (someone else uses the app without help; results below when done).
+
 ---
 
 ## Problems and fixes
@@ -249,6 +282,7 @@ _(none right now)_
 | 6 Dec | First `item_map.csv` built broken questions ("a metal can with a deposit bottle", "a apple core") | The query joined material + item, but a can is not a bottle; no a/an rule | Choices are full names; `make_query()` picks "an" before a vowel |
 | 6 Dec | Test loop failed with `data/test/bottle_02 1.jpeg does not exist` | zsh does not split `"bottle_02 1"` into two words like bash does | Wrote the runs as `bottle_02:1` and split on the colon |
 | 6 Dec | "Where do I put a glass cup?" and "How do I sort a drinking glass?" answered Glass packages (wrong) | Wording outside the guides' words / outside the wording the prompt was tuned on; the model then read a "No" list as a bin | Template "Where do I put" + choice "drinking glass" |
+| 6 Dec | In the app every carrot question got "not sure" | Safety net: "where do I throw a carrot" is 0.743 from the best chunk (limit 0.70); and the guides never say "carrot", so the model's caution rule also says not sure | Open: kept as a safe miss (LIMITATIONS 4c.4, 4d.3); a hint under "not sure" answers planned in 9.3 |
 
 ---
 
