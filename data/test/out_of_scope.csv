@@ -1,6 +1,8 @@
-question,acceptable,note
-How do I recycle a bus engine?,not sure|sorting centre,Borderline: guides say large metal items go to a waste sorting centre; nothing on engines
-How do I throw away a chair?,not sure,Borderline: guides only cover small wooden items (mixed waste); a chair is not one
-When does the Mikkeli health center open?,not sure,Not about waste
-How do I clean my computer?,not sure,"Trap: 'computer' appears in the electrical equipment chunk, but the question is about cleaning"
-How can I throw away a car?,not sure,Guides only mention vehicle batteries
+question,acceptable,note,set
+How do I recycle a bus engine?,not sure|sorting centre,Borderline: guides say large metal items go to a waste sorting centre; nothing on engines,tuning
+How do I throw away a chair?,not sure,Borderline: guides only cover small wooden items (mixed waste); a chair is not one,tuning
+When does the Mikkeli health center open?,not sure,Not about waste,tuning
+How do I clean my computer?,not sure,"Trap: 'computer' appears in the electrical equipment chunk, but the question is about cleaning",tuning
+How can I throw away a car?,not sure,Guides only mention vehicle batteries,tuning
+where do i dispose blade?,not sure|metal,Blades are not named; closest is 'other small metal objects' under metal,heldout
+where do i dispose car tyres?,not sure,Tyres are not in the guides (in Finland they go back to tyre shops),heldout

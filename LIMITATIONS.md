@@ -216,6 +216,16 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
   and imports hung forever.
 - **Handled by:** the project was moved to `~/Developer`. Anyone running it on a Mac should avoid iCloud-synced folders.
 
+### 4c.5 Held-out scores are lower than the tuning scores
+- **What:** On 8 new questions written by the student (6 Dec), retrieval found the right chunk for 5/8 (62%, tuning 94%)
+  and the answer named the right bin for 5/8 (62%, tuning 81%); 1 wrong answer (hair spray -> "Plastic packages", with a
+  made-up listing). Of 2 new out-of-scope questions, car tyres got a copied hazardous-waste list instead of "not sure".
+- **Impact:** The honest accuracy is about 60%, below the 80% target. Wrong answers are still rare but happen when the
+  right chunk is not retrieved: the model's caution rule does not always hold.
+- **Why not fixed:** changing settings after seeing these answers would make them tuning questions too. Possible future
+  work: a larger embedding model or more chunks per question for retrieval, a stronger model (e.g. qwen2.5:3b) for
+  following the "not sure" rule, and a larger test set.
+
 ## 4d. Bridge from detection to question
 
 ### 4d.1 The answer depends on the exact wording of the question

@@ -42,7 +42,7 @@ for q in pd.read_csv("data/test/questions.csv").itertuples():
 for q in pd.read_csv("data/test/out_of_scope.csv").itertuples():
     answer, used, distance, used_llm = run(q.question)
     ok = says_not_sure(answer)
-    rows.append({"type": "out of scope", "set": "", "question": q.question,
+    rows.append({"type": "out of scope", "set": q.set, "question": q.question,
                  "expected": f"{NOT_SURE} (acceptable: {q.acceptable})", "answer": answer, "sources": used,
                  "best_distance": distance, "used_llm": used_llm,
                  "said_not_sure": ok,

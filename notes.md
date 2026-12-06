@@ -71,6 +71,8 @@ Running log of what was built, what changed, and **why**. Newest entries at the 
 | 6 Dec | Hint under "not sure" answers ("Try naming the material or type of waste, e.g. vegetable peels"), plus "No close match in the sorting guides" when the safety net answered | Student found every carrot question ended in "not sure" with no way forward; the hint tells the user what to try | No hint |
 | 6 Dec | Sidebar: detection confidence slider (default `DEFAULT_CONF` 0.3) and a "Retrieval only" switch; caption with the models and sources | The slider shows the brick 2 trade-off live at the demo; the switch shows the RAG fallback without quitting Ollama. Defaults are the values chosen in the experiments, so the app behaves as tested unless changed | Settings hard-coded (nothing to show the teacher); more settings such as top-k (more ways to break the demo) |
 | 6 Dec | One-line instructions at the top of each tab; examples only use items that are answered correctly | Done-when of brick 9 is "a classmate can use it without help"; pizza box was removed from the examples twice because it is the known wrong answer | A separate help page |
+| 6 Dec | Held-out set extended to 8 in-scope + 2 out-of-scope questions, written by the student without looking at the guides; answer keys written from the guide text and agreed **before** the run; run once, not tuned afterwards | The tuning scores are optimistic (settings and prompt were chosen on them); the held-out score is the honest one for the teacher. Student first wrote 5 questions, 2 of them not in the guides (blade, car tyres) -> moved to out of scope; 3 clearly covered items added (phones, shoes, pillows) so the in-scope held-out set is not too thin | Using only the first 5 (only 1 clearly in scope); tuning again after seeing the held-out answers |
+| 6 Dec | `out_of_scope.csv` got a `set` column (old 5 = tuning, new 2 = heldout) | Report held-out out-of-scope separately, like the in-scope questions | One mixed score |
 
 **Open decisions**
 _(none right now)_
@@ -256,6 +258,16 @@ Plan: 9.1 layout + Ask tab + fallback, 9.2 Scan tab, 9.3 tidy answers, 9.4 sideb
   default 0.3, switch on -> 4 excerpts, switch off -> normal answer, no errors.
 - **Still to do for "done":** classmate test (someone else uses the app without help; results below when done).
 
+### Held-out check for bricks 6-7 (6 Dec) (done)
+- Student wrote 8 new questions without looking at the guides (hair spray, old clothes, old cables, phones, shoes, old
+  pillows, blade, car tyres). Guide text searched for each item first; answer keys proposed and agreed before any run.
+  Blade and car tyres are not in the guides -> out-of-scope set.
+- Ran `retrieval_test.py` and `answer_test.py` once (prompt v4, `MAX_DISTANCE` 0.70, chunk 500 + title). The 23 old
+  questions gave word-for-word the same answers as on 5 Dec, so their verdicts were carried over.
+- **Held-out results: retrieval Hit@4 5/8 = 62% (tuning 94%); answers 5 correct / 2 not sure / 1 wrong of 8;
+  out of scope 1/2.** Files: `results/retrieval_2026-12-06_chunk500_title.csv`, `results/answers_2026-12-06_v4_maxdist0.7.csv`.
+- Not tuned afterwards: fixing these answers now would turn the held-out set into another tuning set.
+
 ---
 
 ## Problems and fixes
@@ -283,6 +295,10 @@ Plan: 9.1 layout + Ask tab + fallback, 9.2 Scan tab, 9.3 tidy answers, 9.4 sideb
 | 6 Dec | Test loop failed with `data/test/bottle_02 1.jpeg does not exist` | zsh does not split `"bottle_02 1"` into two words like bash does | Wrote the runs as `bottle_02:1` and split on the colon |
 | 6 Dec | "Where do I put a glass cup?" and "How do I sort a drinking glass?" answered Glass packages (wrong) | Wording outside the guides' words / outside the wording the prompt was tuned on; the model then read a "No" list as a bin | Template "Where do I put" + choice "drinking glass" |
 | 6 Dec | In the app every carrot question got "not sure" | Safety net: "where do I throw a carrot" is 0.743 from the best chunk (limit 0.70); and the guides never say "carrot", so the model's caution rule also says not sure | Open: kept as a safe miss (LIMITATIONS 4c.4, 4d.3); a hint under "not sure" answers planned in 9.3 |
+| 6 Dec | Held-out "hair spray" answered "Plastic packages… listed under plastic packages" (wrong, made up) | The hairspray rule ("residues of… pressure (e.g. … hairspray) -> hazardous waste") is in metal-page chunks that were not in the top 4 (retrieval miss); the model then invented a listing instead of saying not sure | Open, not tuned (held-out): LIMITATIONS 4c.5 |
+| 6 Dec | Held-out "car tyres" (out of scope) answered with a copied hazardous-waste list | Best chunk 0.61 < 0.70, so the safety net let it through; the model pasted an excerpt instead of saying not sure | Open: LIMITATIONS 4c.5; graded wrong |
+| 6 Dec | "phones" counted as a retrieval miss although the answer was correct | The key phrase `phones, radios` is in the Metsäsairila guide; the retrieved InfoFinland chunk says "all electric or battery-powered devices" instead. The key was fixed before the run, so it stays a miss | Kept as is (no changing keys after the run) |
+| 6 Dec | "old pillows" answered "Mixed waste / Pillows, pet beds / I'm not sure" | The model named the right bin and then added the not-sure line; the automatic verdict counts any "I'm not sure" as not sure | Kept as "not sure" (rule set before the run); in the app the answer shows Mixed waste followed by a not-sure line |
 
 ---
 
@@ -499,4 +515,34 @@ After the three changes (template, guide names, removed choices), one final run 
   "food scraps", "books", "small wooden items"), so these are safe but unhelpful misses.
 - Several correct answers are messy (heading lines or "Metsäsairila:" copied into the answer): to be cleaned in the app (brick 9).
 - Caveat: the changes were chosen on these same questions; brick 10 tests real items end to end.
+
+### Held-out questions (honest check, 6 Dec)
+Settings: prompt v4, `MAX_DISTANCE` 0.70, chunk 500 + title, llama3.2:3b, top-4. Run once, keys fixed before the run.
+
+| Set | Retrieval Hit@4 | Correct | Not sure / no bin | Wrong | Out of scope "not sure" |
+|---|---|---|---|---|---|
+| Tuning (16 + 5 out of scope) | 15/16 = 94% | 13 | 2 | 1 (pizza box) | 5/5 |
+| **Held-out (8 + 2 out of scope)** | **5/8 = 62%** | **5 (62%)** | **2** | **1 (hair spray)** | **1/2** (blade "Metal" acceptable; tyres wrong) |
+
+Per held-out question:
+
+| Question | Retrieval | Answer | Verdict |
+|---|---|---|---|
+| dying plants | rank 2 | Biowaste | correct |
+| coloured plastic wrapper | rank 2 | Plastic packages | correct |
+| hair spray | miss | Plastic packages (made up) | **wrong** |
+| old clothes | rank 1 | Mixed waste (smelly and dirty textiles) | correct |
+| old cables | rank 1 | Electrical equipment | correct |
+| phones | miss (key phrase in another chunk) | Electrical equipment | correct |
+| shoes | miss | not sure | not sure |
+| old pillows | rank 1 | Mixed waste … then "I'm not sure" | not sure |
+| blade (out of scope) | – | Metal | correct (acceptable) |
+| car tyres (out of scope) | – | copied hazardous-waste list | **wrong** |
+
+What it shows:
+- The tuning scores were optimistic, as expected: retrieval 94% -> 62%, correct answers 81% -> 62%. Both are below the
+  80% targets of the testing plan.
+- Wrong answers stay rare (1 of 8 in scope), and both wrong answers follow a retrieval miss or a near-miss: when the right
+  chunk is not found, the small model sometimes guesses instead of saying not sure.
+- Casual wording ("where do i dispose …") differs from the "Where do I put…" questions the prompt was tuned on.
 
