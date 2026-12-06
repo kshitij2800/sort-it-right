@@ -4,8 +4,8 @@ Known limitations of Sort It Right, found while building and testing it. Each en
 the evidence, what it means for a user, and what is done about it (now or as future work).
 Details of every experiment are in [notes.md](notes.md); raw results are in [results/](results/).
 
-Last updated: 5 Dec 2026 (after bricks 1–7: detection, sources, chunking, embeddings, retrieval, first answer run). Retrieval and answer generation
-have not been tested yet; their limitations will be added after bricks 6, 7 and 10.
+Last updated: 6 Dec 2026 (after bricks 1-10 and 12: detection, sources, chunking, retrieval, answers, bridge, app,
+evaluation). The evaluation summary is in [notebooks/evaluate.ipynb](notebooks/evaluate.ipynb).
 
 ---
 
@@ -143,7 +143,8 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
   was in the top 4 for **15/16 test questions (94%)** (75% before the title was added). This setting was the best of 6
   tried **on the same 16 questions**, so the score is optimistic.
 - **Evidence:** `results/retrieval_2026-12-05_chunk*.csv`, notes.md (Experiments).
-- **Handled by:** a held-out check with new questions that were not used to choose the setting.
+- **Handled by:** a held-out check with new questions that were not used to choose the setting (6 Dec): **5/8 = 62%**,
+  below the 80% target (see 4c.5).
 
 ### 4b.2 Common words outweigh the specific item
 - **What:** Without page titles, "drinking glass" and "plastic shampoo bottle" retrieved Palpa's deposit bottle chunks:
@@ -156,14 +157,16 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
   whole rule (jam jar question missed).
 
 ### 4b.4 Small test set written after reading the chunks
-- **What:** 15 questions, each worth about 7%. They were written after reading the chunks, which may make their wording
-  closer to the guides than real users' questions.
+- **What:** 16 tuning questions, each worth about 6%, written after reading the chunks, which may make their wording
+  closer to the guides than real users' questions. The 8 held-out questions were written without reading the guides,
+  but 8 questions are still too few for a precise score (one question = 12.5%).
 
 ## 4c. Answer generation (llama3.2:3b)
 
 ### 4c.1 Out-of-scope questions are handled well
 - **What:** 5/5 questions the guides don't cover (bus engine, chair, health centre opening hours, cleaning a computer,
-  a car) got "I'm not sure – check the guide."
+  a car) got "I'm not sure – check the guide." On 2 held-out out-of-scope questions only 1 did: "car tyres" got a copied
+  hazardous-waste list (see 4c.5), so this is less reliable than the first 5 suggest.
 
 ### 4c.2 Answer quality depends on the prompt and is tuned on the test questions
 - **What:** Correct bin for 9/18 in-scope questions with the first prompt, 14/18 with v2 and **15/18 (83%) with v3**.
@@ -179,7 +182,7 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
   answered a question it could not support (can bought in Germany). Prompt v4 adds caution rules; it has 1 wrong answer
   out of 18 (v3: 2) without losing correct ones.
 - **Impact:** A small model's caution depends on the prompt wording; it is not guaranteed. A distance threshold in the
-  code is planned as a safety net that does not depend on the model.
+  code was added as a safety net that does not depend on the model (4c.4).
 
 ### 4c.3 Confident wrong answer for the deposit can (fixed by prompt v2)
 - **What:** "Energy drink can with a deposit" was answered "Return to a metal collection point". The deposit rule
@@ -248,7 +251,29 @@ have not been tested yet; their limitations will be added after bricks 6, 7 and 
 
 ---
 
+## 4e. The app
+
+### 4e.1 Cleaning the answer can't add a missing bin
+- **What:** `rag.clean_answer()` removes copied text ("[1]", "Metsäsairila:", "No" labels, "NO:" lists) before the answer
+  is shown. It only removes text, so an answer that never named a bin (3 of 20 bridge questions) starts with its reason.
+- **Impact:** some answer cards have a sentence instead of a bin as the heading.
+
+### 4e.2 Mixed answers are shown as they are
+- **What:** the model sometimes names a bin and then adds "I'm not sure" (held-out "old pillows": "Mixed waste / Pillows,
+  pet beds / I'm not sure").
+- **Impact:** the card shows a bin and a not-sure line together; the user has to check the source.
+
+### 4e.3 Runs on one computer
+- **What:** the app runs on `localhost` on the laptop that has the models; the camera is the laptop's webcam.
+- **Impact:** not usable on a phone or by several people at once. Fine for the showcase; a real service would need a
+  server.
+
+### 4e.4 Usability not yet tested with other people
+- **What:** the brick 9 goal "a classmate can use it without help" has not been tested yet.
+
+---
+
 ## Still to be tested
 
-To be added after the remaining bricks:
-- End to end with real items on the camera (brick 10).
+- End to end with real items on the camera (`data/test/end_to_end.csv`, then re-run `notebooks/evaluate.ipynb`).
+- A classmate using the app without help (brick 9).

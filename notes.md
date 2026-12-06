@@ -62,7 +62,7 @@ Running log of what was built, what changed, and **why**. Newest entries at the 
 | 6 Dec | Bridge question template "Where do I put a/an <choice>?" instead of "How do I sort a/an <choice>?" | Both templates run on all bridge items: 4 wrong answers vs 6 ("How do I sort a drinking glass?" -> Glass packages, wrong). The brick 7 prompt was tuned mostly on "Where do I put" questions | Keeping "How do I sort" |
 | 6 Dec | Choice names in the guides' words: "glass cup" -> "drinking glass", "paper cup" -> "cardboard disposable cup" | "glass cup" was answered Glass packages (wrong) with both templates; the guides say drinking glasses are glassware (not glass packages) and cardboard disposable tableware goes to carton packages | Leaving the names and changing the prompt |
 | 6 Dec | Removed choices the guides don't cover: plastic cup, plastic bowl, plastic spoon | The model made up "the guide lists plastic spoons/bowls under plastic packages"; a missing choice sends the user to the Ask tab instead, a made-up answer sends waste to the wrong bin | Keeping them (wrong answers) |
-| 6 Dec | App loads the models through one `@st.cache_resource` function that imports `bridge`, `detect`, `rag` | Streamlit reruns the whole script after every click; the cached function runs once, so YOLO, MiniLM and the index load once, with a spinner on first start | Importing at the top (works, but no spinner and no visible caching, which CLAUDE.md asks for) |
+| 6 Dec | App loads the models through one `@st.cache_resource` function that imports `bridge`, `detect`, `rag` | Streamlit reruns the whole script after every click; the cached function runs once, so YOLO, MiniLM and the index load once, with a spinner on first start | Importing at the top (works, but no spinner and no visible caching, which the project plan asks for) |
 | 6 Dec | Retrieval-only fallback: the app catches `ConnectionError` from Ollama and shows the 4 best guide excerpts with a warning | Required by the RAG rules: the demo must not crash if Ollama fails; the excerpts still contain the answer most of the time (Hit@4 15/16) | Showing an error only |
 | 6 Dec | `HF_HUB_OFFLINE=1` set inside `app.py` before the models load | The demo must work without internet; no need to remember an environment variable | Setting it in the terminal before `streamlit run` (easy to forget) |
 | 6 Dec | Scan tab choices as `st.radio(..., index=None)` instead of one button per choice | Streamlit reruns the script on every click; a button is only "pressed" during one rerun, a radio keeps its value, so the answer stays on screen. `index=None` = nothing picked until the user chooses | `st.button` per choice (answer disappears on the next click) |
@@ -76,6 +76,8 @@ Running log of what was built, what changed, and **why**. Newest entries at the 
 | 6 Dec | `evaluate.ipynb` reads the saved result files instead of re-running YOLO and the language model | The numbers are then exactly the graded ones in `notes.md` (verdicts are hand-graded and stored in the CSVs); the notebook runs in seconds; re-running the model could change answers and would need re-grading | Re-running every test inside the notebook |
 | 6 Dec | Detection reported two ways: all 34 photos (24 correct = 71%) and the detection rate on the 24 photos of detectable items (14 = 58%); the 58% is compared with the 75% target | The can and "none" photos are correct almost automatically and would make the score look better than it is | Only the 34-photo score |
 | 6 Dec | End-to-end test recorded by hand in `data/test/end_to_end.csv` (item, expected bin, detected, choice, app answer, verdict, notes); the notebook reports it when filled | The live camera test can't be scripted; a fixed sheet makes the result reproducible and gradable like the other tests | Notes in free text |
+| 6 Dec | README written for the teacher and CV readers: what it does, how it works (table), honest results (tuning and held-out), install + run steps that work on a fresh clone, structure, sources, licence note | The showcase brief asks for run instructions; results first-hand so nobody has to open the notebook to see them | Only run instructions |
+| 6 Dec | Architecture slide drawn by a script (`docs/make_architecture.py` -> `docs/architecture.png`) | Can be redrawn when something changes; same boxes as the README table | Drawing it by hand in a slide tool (gets out of date) |
 
 **Open decisions**
 _(none right now)_
@@ -282,6 +284,65 @@ Plan: 9.1 layout + Ask tab + fallback, 9.2 Scan tab, 9.3 tidy answers, 9.4 sideb
   dark squares in the confusion matrix.
 - `data/test/end_to_end.csv` created (header only).
 - **Still to do:** end-to-end test with real items on the camera (student), then run the notebook again.
+
+**Brick 10 explained (to read and learn from; also answers for the demo):**
+
+What the evaluation shows:
+- *Light is not the detection problem, distance and angle are.* Per scenario: easy and dim 100%, clutter and held 50%,
+  far and odd pose 25%. A nano model trained on COCO sees small, far or tilted items poorly.
+- *Every detection miss is a "none", never a wrong label.* The confusion matrix has no numbers outside the diagonal and
+  the "none" column. That is why 0.3 was the right threshold: it is the lowest one with 0 wrong labels (0.25 and below
+  give 1 wrong label; higher thresholds only lose correct detections).
+- *Two detection numbers, on purpose.* 24/34 = 71% on all photos, but the can and "none" photos are correct almost
+  automatically, so the honest number is the detection rate on the 24 photos of detectable items: 14/24 = 58%.
+- *The page title in the embedding was the biggest single improvement.* Retrieval at 500 characters went from 75% to
+  94% with the title, because chunks from the middle of a page no longer lose which bin they are about.
+- *Tuning scores are optimistic, held-out scores are honest.* Settings and prompt were chosen on the tuning questions
+  (retrieval 94%, answers 81%); on new questions written without looking at the guides: 62% and 62%. Showing both is the
+  point: it proves the testing was honest, and it is normal for a system tuned on a small set.
+- *Wrong answers are rare but not zero.* 1 of 16 tuning (pizza box), 1 of 8 held-out (hair spray), 0 of 20 bridge
+  questions. Both wrong answers followed a retrieval miss: when the right chunk is not found, the small model sometimes
+  guesses instead of saying "not sure".
+- *Prompt versions:* v1 -> v4 went from 8 to 13 correct and from 2 to 1 wrong on the 16 tuning questions (chart
+  `eval_2026-12-06_answers_prompts.png`).
+
+How the notebook works:
+- It only **reads** the saved result files in `results/` (made by the test scripts and graded by hand); it does not run
+  YOLO or the language model again. So its numbers match the hand-graded verdicts exactly and it runs in seconds.
+- Each section: a short explanation (markdown), the code, a chart saved as `results/eval_<date>_<name>.png`.
+  The last cell saves the summary table `results/eval_<date>_summary.csv` (test, result, target, met).
+- To refresh it: open `notebooks/evaluate.ipynb` in VS Code, choose the `.venv` kernel, click **Run All**.
+- Outputs are saved inside the notebook, so the charts are visible on GitHub without running it.
+
+How to do the end-to-end test (`data/test/end_to_end.csv`), about 15 items, default settings, normal room light:
+
+| Column | What to write |
+|---|---|
+| item | what was held up, e.g. "plastic bottle with deposit" |
+| expected_bin | the right answer from the guides, written **before** scanning |
+| detected | what the app said it saw ("none" if nothing) |
+| choice | what was picked in "Which one is it?", or empty |
+| app_answer | line 1 of the answer card |
+| verdict | correct / no bin / not sure / wrong |
+| notes | anything odd |
+
+Mix the 10 classes the camera knows (bottle, can, glass, cup, bowl, spoon, carrot, banana, apple, orange, book).
+If nothing is detected: "none" under detected and verdict "not sure" (unless the Ask tab was used; then say so in notes).
+Afterwards run the notebook again; section 7 and the summary pick the results up automatically.
+
+### Brick 12 — README, architecture slide, LIMITATIONS (6 Dec) (done)
+- `README.md`: summary, how it works (5 steps + safety measures), results table against targets, install and run steps
+  (venv, `ollama pull`, download -> ingest -> build_index, `streamlit run app.py`), terminal checks, structure, sources,
+  AGPL note. Checked the offline claim: the embedding model is downloaded by `build_index.py`, the YOLO weights on the
+  app's first start; the app itself sets `HF_HUB_OFFLINE=1`.
+- `docs/architecture.png` from `docs/make_architecture.py`: live path (photo -> YOLO -> bridge -> question -> embed ->
+  retrieve -> generate -> answer card), the safety net and the fallbacks in red, the offline index build below.
+  Redrawn twice after looking at it (labels on arrows overlapped the boxes; a note crossed an arrow).
+- `LIMITATIONS.md` final check: outdated lines updated (header, held-out results in 4b.1, 4b.4, 4c.1, 4c.2b), new
+  section 4e (the app), "Still to be tested" = end-to-end test and classmate test.
+- Showcase checklist: prototype (done, offline), repo + README (done), evidence of testing (notebook, charts,
+  LIMITATIONS: done except the end-to-end test), architecture slide (done). Still open: end-to-end test, classmate
+  test, rehearsed 60-second demo, backup screen recording.
 
 ---
 
